@@ -49,6 +49,10 @@ those entries under the new version heading.
 
 ## Release history
 
+### v0.5.0 - 2026-11-30
+
+`AEParty.tin` (10-digit TIN, IBT-032) added for sellers that are not VAT-registered, emitted as a second `PartyTaxScheme` with `TaxScheme/ID` `TIN`. Breaking: `AEParty.vat_id` is now optional, and one of `vat_id` or `tin` is required. Reference documents moved to UAE Electronic Invoicing Guidelines V2.1. `mcp-einvoicing-core` floor pin raised to `>=1.37.0,<2.0.0`. Full changelog: [`CHANGELOG.md`](CHANGELOG.md).
+
 ### v0.3.5 - 2026-09-12
 
 Lower-bound pin on `mcp-einvoicing-core` raised to `>=1.34.1` (was `>=1.32.0`). This package's own CI now runs `CHECK_PUBLIC_HYGIENE`, the pre-publish audit check that blocks accidental citations of the private orchestration repo. Full changelog: [`CHANGELOG.md`](CHANGELOG.md).
