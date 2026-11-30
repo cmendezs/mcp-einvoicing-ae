@@ -75,3 +75,15 @@ class AEUBLSerializer(EN16931UBLSerializer):
         if isinstance(party, AEParty) and party.trade_license_number:
             return (party.trade_license_number, "TL")
         return None
+
+    def _get_party_tax_schemes(self, party: EN16931Party) -> list[tuple[str, str]]:
+        """VAT TRN (IBT-031) then TIN (IBT-032, TaxScheme/ID "TIN"), when present.
+
+        Mirrors specs/pint-ae/trn-invoice/example/Seller-TIN-identifier.xml, where
+        the TIN PartyTaxScheme follows the VAT one (ibr-178-ae allows at most one
+        VAT scheme alongside a second scheme).
+        """
+        schemes = super()._get_party_tax_schemes(party)
+        if isinstance(party, AEParty) and party.tin:
+            schemes.append((party.tin, "TIN"))
+        return schemes

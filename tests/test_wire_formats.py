@@ -108,3 +108,30 @@ def test_uuid_and_profile_execution_id_values() -> None:
     root = etree.fromstring(xml)
     assert root.find("cbc:UUID", _NS).text == "f12f329f-6430-4399-b661-7c5cd9c3a9e6"
     assert root.find("cbc:ProfileExecutionID", _NS).text == "00000000"
+
+
+def _seller_tax_schemes(xml: bytes) -> list[tuple[str, str]]:
+    root = etree.fromstring(xml)
+    ns = {
+        "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+        "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+    }
+    return [
+        (
+            pts.findtext("cbc:CompanyID", namespaces=ns),
+            pts.findtext("cac:TaxScheme/cbc:ID", namespaces=ns),
+        )
+        for pts in root.findall(
+            "cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme", namespaces=ns
+        )
+    ]
+
+
+def test_vat_seller_emits_only_vat_scheme() -> None:
+    xml = AEUBLSerializer().serialize(_invoice())
+    assert _seller_tax_schemes(xml) == [("198765432102003", "VAT")]
+
+
+def test_vat_and_tin_seller_emits_vat_then_tin() -> None:
+    xml = AEUBLSerializer().serialize(_invoice(seller_kwargs={"tin": "1234567890"}))
+    assert _seller_tax_schemes(xml) == [("198765432102003", "VAT"), ("1234567890", "TIN")]

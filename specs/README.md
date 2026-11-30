@@ -24,7 +24,8 @@ follows this package's specs commit policy.
 >   runtime behavior is affected either way.
 > - The FTA's own guideline (dated 01 June 2026) states directly: *"These requirements are set
 >   out in detail within Peppol's PINT-AE billing specifications, which are **published** on
->   its website."* (`guidelines/UAE-Electronic-Invoicing-Guidelines_V-1.1-01June2026.pdf`).
+>   its website."* (`guidelines/UAE-Electronic-Invoicing-Guidelines_V-1.1-01June2026.pdf`; the same
+>   text is carried forward in V2.1).
 >
 > **Caveat, not fully closed:** the "Final"/"Published" labels above are the UAE Peppol
 > Authority's own release-status terminology for its specialization documents, not an
@@ -75,7 +76,12 @@ stylesheets and the billing/self-billing jurisdiction-aligned rules — see
 | PINT AE (billing) | 1.0.4 (2026-06-02, "Status: Final") | https://docs.peppol.eu/poac/ae/ | 2026-08-26 (docs); URL added 2026-08-27 |
 | PINT AE self-billing | Same release train as PINT AE billing (see `pint-ae-self-billing/common/docs/pint-ae-self-billing-release-notes.pdf` for its own version history) | https://docs.peppol.eu/poac/ae/ | 2026-08-26 (docs); URL added 2026-08-27 |
 | Peppol AE TDD (tax data document, 5th-corner reporting) | 1.0.4 (2026-07-23, "Status: Final") | https://docs.peppol.eu/poac/ae/ | 2026-08-26 (docs; describes v1.0.3); version bumped 2026-09-07 per `regulatory-update`, `[Unverified against a locally-held primary source]` |
-| UAE Electronic Invoicing Guidelines | V1.1, 01 June 2026 | https://u.ae/en/information-and-services/business/important-digital-services/digital-invoicing | 2026-08-26 (docs); URL added 2026-08-27 |
+| UAE Electronic Invoicing Guidelines | V2.1, 25 November 2026 (supersedes V1.1, 01 June 2026, kept for history; a V2.0 dated 26 October 2026 was reported by the regulatory watch but never held locally) | https://u.ae/en/information-and-services/business/important-digital-services/digital-invoicing | 2026-11-30 |
+| UAE Electronic Invoicing Guidelines (previous) | V1.1, 01 June 2026 | same | 2026-08-26 |
+| Cabinet Decision No. 173 of 2026 (Violations and Administrative Penalties) | replaces Cabinet Decision No. 106 of 2025 | https://mof.gov.ae/en/about-us/initiatives/einvoicing/ | 2026-11-30 (`legal/`) |
+| Ministerial Decision No. 168 of 2026 (Eligibility criteria and Accreditation procedure for Service Providers) | replaces Ministerial Decision No. 64 of 2025, cited by Guidelines V2.1 | same | 2026-11-30 (`legal/`) |
+| Ministerial Decision No. 197 of 2026 (amends Ministerial Decision No. 243 of 2025) | in force 01 October 2026 | same | 2026-11-30 (`legal/`) |
+| MoF news release, updated administrative penalties (30 October 2026) | secondary, non-normative | https://mof.gov.ae/en/news/ | 2026-11-29 (`guidelines/`) |
 | UAE Electronic Invoice — mandatory fields | V1.0, 23 Feb 2026 | https://u.ae/en/information-and-services/business/important-digital-services/digital-invoicing | 2026-08-26 (docs); URL added 2026-08-27 |
 | Considerations for selecting an ASP | V1.0, 23 Feb 2024 | https://u.ae/en/information-and-services/business/important-digital-services/digital-invoicing | 2026-08-26 (docs); URL added 2026-08-27 |
 | UAE FTA e-Invoicing compliance page (statutory rules, EmaraTax onboarding, Pre-Approved ASP list) | n/a | https://tax.gov.ae/en/taxes/Vat/uae.einvoicing.aspx | 2026-08-27 |

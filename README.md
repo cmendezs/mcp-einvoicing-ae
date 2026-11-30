@@ -52,7 +52,9 @@ latter now emits `cbc:UUID` (from `document_uuid`) and per-line `cac:ItemPriceEx
 (`mcp-einvoicing-core` v1.25.0), since `profile`/`business_process` already hold the real Peppol
 URNs. `AEParty.vat_id` carries the 15-digit TRN, format-validated via
 `TaxIdentifier.validate_ae_trn()` (core v1.22.0); the Peppol participant ID (TIN) is auto-derived
-as its first 10 digits. `AETaxDataDocument` models the TDD's mandatory fields and `generate_tdd_ae`
+as its first 10 digits. A party that is not VAT-registered supplies `AEParty.tin` (10 digits)
+instead, emitted as a second `cac:PartyTaxScheme` with `TaxScheme/ID` `TIN` (IBT-032); one of the
+two identifiers is required (rule `ibr-177-ae`, Guidelines V2.1 Appendix 6). `AETaxDataDocument` models the TDD's mandatory fields and `generate_tdd_ae`
 serializes it to `pxs:TaxData` XML; it is not a UBL invoice and is not built on `AEInvoice`. `parse_invoice_ae` re-extracts the AE-specific elements
 from the raw XML and re-validates the result as `AEInvoice`, so parsing re-applies the same TRN
 and tax-rate checks a fresh construction gets — see [Available tools](#available-tools) for
@@ -207,6 +209,7 @@ mcp-einvoicing-core
 ├── BaseDocumentValidator               ← AEDocumentValidator (tools/validation.py)
 ├── BaseStructuredValidator             ← CEN EN16931 base Schematron (validators/schematron.py)
 ├── TaxIdentifier.validate_ae_trn       ← AEParty.vat_id (models/party.py)
+├── EN16931UBLSerializer._get_party_tax_schemes ← AEUBLSerializer: TIN scheme (IBT-032)
 └── Peppol plugin (register_peppol_tools) ← participant lookup, AS4 send
 
 Package-local

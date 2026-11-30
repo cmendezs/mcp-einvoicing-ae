@@ -19,7 +19,7 @@ def _ae_id_adapter(identifier: str) -> str:
 
     Scheme 0235 is the TIN (Tax Identification Number) — the first 10 digits
     of the 15-digit TRN, per specs/guidelines/UAE-Electronic-Invoicing-
-    Guidelines_V-1.1-01June2026.pdf p.3/p.7 (also cited in
+    Guidelines_V-2.1-25November2026.pdf section 2 and Appendix 6 (also cited in
     AEParty._derive_peppol_participant_id). Already scheme-qualified
     identifiers (containing ':') pass through unchanged.
     """

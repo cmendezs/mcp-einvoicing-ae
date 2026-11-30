@@ -52,3 +52,26 @@ def test_trade_license_number_distinct_from_trn() -> None:
     )
     assert party.trade_license_number == "112345678900003"
     assert party.trade_license_number != party.vat_id
+
+
+def test_tin_only_party_accepted() -> None:
+    party = AEParty(name="Sole Trader", address=_ADDRESS, tin="1234567890")
+    assert party.vat_id is None
+    assert party.electronic_address == "1234567890"
+    assert party.electronic_address_scheme == "0235"
+
+
+def test_party_without_trn_or_tin_rejected() -> None:
+    with pytest.raises(ValidationError, match="vat_id"):
+        AEParty(name="Nobody", address=_ADDRESS)
+
+
+@pytest.mark.parametrize("tin", ["123456789", "12345678901", "12345A7890"])
+def test_invalid_tin_rejected(tin: str) -> None:
+    with pytest.raises(ValidationError):
+        AEParty(name="Sole Trader", address=_ADDRESS, tin=tin)
+
+
+def test_explicit_tin_preferred_for_participant_id() -> None:
+    party = AEParty(name="Party", address=_ADDRESS, vat_id="198765432102003", tin="5555555555")
+    assert party.electronic_address == "5555555555"

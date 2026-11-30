@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-30
+
+### Added
+- `AEParty.tin`: 10-digit Tax Identification Number (IBT-032) for a party that is not VAT-registered. The serializer emits it as a `cac:PartyTaxScheme` with `TaxScheme/ID` `TIN`, after the VAT scheme when both are present (UAE Electronic Invoicing Guidelines V2.1, Appendix 6; PINT AE example `Seller-TIN-identifier.xml`).
+
+### Changed
+- **Breaking:** `AEParty.vat_id` is now optional. A party must carry `vat_id` or `tin` (rule `ibr-177-ae`); a party with neither is rejected. When both are set, the Peppol participant ID defaults to `tin`.
+- Reference documents moved to UAE Electronic Invoicing Guidelines V2.1 (25 November 2026), with Cabinet Decision No. 173 of 2026 (administrative penalties), Ministerial Decision No. 168 of 2026 (service provider accreditation) and Ministerial Decision No. 197 of 2026 (amending Ministerial Decision No. 243 of 2025). A V2.0 dated 26 October 2026 was reported but is superseded and was not reviewed.
+- Lower bound on `mcp-einvoicing-core` raised to `>=1.37.0` (adds the per-party tax-scheme hook this release uses).
+
 ## [0.4.0] - 2026-11-22
 
 ### Added
