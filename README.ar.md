@@ -51,7 +51,7 @@
 مُسلسِل مخصص، إذ يحمل الحقلان `profile`/`business_process` معرفات Peppol الفعلية. يحمل الحقل
 `AEParty.vat_id` رقم TRN المكوَّن من 15 رقماً، ويُتحقق من صيغته عبر
 `TaxIdentifier.validate_ae_trn()` (الإصدار 1.22.0 من المكتبة المشتركة)؛ ويُشتق معرف مشارك
-Peppol (TIN) تلقائياً من أول 10 أرقام منه. يُمثّل `AETaxDataDocument` الحقول الإلزامية لوثيقة
+Peppol (TIN) تلقائياً من أول 10 أرقام منه. أما الطرف غير المسجَّل في ضريبة القيمة المضافة فيُزوِّد بدلاً من ذلك الحقل `AEParty.tin` (10 أرقام)، ويُصدَر كعنصر `cac:PartyTaxScheme` ثانٍ بقيمة `TaxScheme/ID` تساوي `TIN` (IBT-032)؛ ويلزم أحد المعرّفين على الأقل (القاعدة `ibr-177-ae`، الملحق 6 من الدليل الإصدار V2.1). يُمثّل `AETaxDataDocument` الحقول الإلزامية لوثيقة
 TDD وتُسلسله الأداة `generate_tdd_ae` إلى XML بصيغة `pxs:TaxData`؛ وهو ليس فاتورة UBL وليس مبنياً على `AEInvoice`. تعيد أدوات MCP استخدام هذه البنية مباشرةً —
 انظر [الأدوات المتاحة](#الأدوات-المتاحة) لمعرفة ما تغطيه وما لا تغطيه. وفق مواصفة TDD BIS تنتقل وثيقة TDD عبر شبكة Peppol نفسها
 المستخدمة للفاتورة (من مزوّد الخدمة C2 أو C3 إلى مزوّد خدمة الهيئة C5)، داخل غلاف SBDH يطابق معرّفا
@@ -205,6 +205,7 @@ mcp-einvoicing-core
 ├── BaseDocumentValidator               ← AEDocumentValidator (tools/validation.py)
 ├── BaseStructuredValidator             ← CEN EN16931 base Schematron (validators/schematron.py)
 ├── TaxIdentifier.validate_ae_trn       ← AEParty.vat_id (models/party.py)
+├── EN16931UBLSerializer._get_party_tax_schemes ← AEUBLSerializer: TIN scheme (IBT-032)
 └── Peppol plugin (register_peppol_tools) ← participant lookup, AS4 send
 
 Package-local
