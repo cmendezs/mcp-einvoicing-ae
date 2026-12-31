@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T17:08:01.139090+00:00",
+  "generated_at": "2026-12-31T17:08:09.608669+00:00",
   "pkg_name": "mcp-einvoicing-ae",
   "pkg_version": "0.6.0",
   "core_version": "1.44.1",
@@ -1337,11 +1337,19 @@
       "check_id": "CHECK_PUBLIC_HYGIENE",
       "name": "No internal (private-repo) references",
       "passed": true,
-      "skipped": true,
-      "skip_reason": "could not list git-tracked files under /private/tmp/claude-501/s/787205384230/scratchpad/clean/mcp-einvoicing-ae: Command '['git', '-C', '/private/tmp/claude-501/s/787205384230/scratchpad/clean/mcp-einvoicing-ae', 'ls-files']' returned non-zero exit status 128.",
+      "skipped": false,
+      "skip_reason": "",
       "blocking_count": 0,
       "warning_count": 0,
-      "findings": []
+      "findings": [
+        {
+          "check_id": "CHECK_PUBLIC_HYGIENE",
+          "tag": "[OK]",
+          "severity": "OK",
+          "symbol": "(repo-wide)",
+          "message": "No references to the private orchestration repo found."
+        }
+      ]
     }
   ]
 }
