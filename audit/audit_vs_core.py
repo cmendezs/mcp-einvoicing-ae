@@ -131,7 +131,7 @@ _INTENTIONAL_OVERRIDES: dict[str, set[str]] = {
         "load_certificate_der",
     },
     "mcp_einvoicing_core.download_rules": {
-        # OVERRIDE-REASON: AE spec artefacts (Schematron, XSDs) are supplied manually into specs/; the artefact-download framework is not used
+        # OVERRIDE-REASON: AE spec artefacts (Schematron, XSDs) are supplied by the operator in folders; the artefact-download framework is not used
         "DownloadSpec",
         "Path",
         "dataclass",

@@ -1,56 +1,45 @@
-"""Tests for the CEN EN16931 base Schematron validator wiring.
+"""Rule folders: a missing folder or file is unavailable, never a pass."""
 
-v0.1.0 bundled four self-compiled OpenPeppol-derived stylesheets here; v0.2.0
-removed them (no confirmed redistribution rights) and wired core's shared
-en16931_base_schematron_validator() instead — see
-mcp_einvoicing_ae/validators/schematron.py module docstring for the full
-history. Requires the optional `saxonche` extra (XSLT 3.0) — skipped when
-absent, mirroring mcp-einvoicing-de's test_schematron_backend.py pattern.
-"""
-
-import importlib.util
-from pathlib import Path
+from __future__ import annotations
 
 import pytest
+from mcp_einvoicing_core.rules_loader import RulesUnavailableError, run_rule_set
 
-from mcp_einvoicing_ae.validators.schematron import en16931_base_validator
-
-_SAXON_AVAILABLE = importlib.util.find_spec("saxonche") is not None
-
-_SPECS_ROOT = Path(__file__).parent.parent / "specs"
-_STANDARD_INVOICE = _SPECS_ROOT / "pint-ae" / "trn-invoice" / "example" / "Standard tax invoice.xml"
+from mcp_einvoicing_ae.validators import schematron
 
 
-@pytest.mark.skipif(not _SAXON_AVAILABLE, reason="saxonche extra not installed")
-def test_en16931_base_validator_loads() -> None:
-    en16931_base_validator()
+@pytest.fixture(autouse=True)
+def _no_folders(monkeypatch: pytest.MonkeyPatch) -> None:
+    for env in (
+        schematron.BILLING_DIR_ENV,
+        schematron.SELFBILLING_DIR_ENV,
+        schematron.TDD_DIR_ENV,
+        schematron.UBL_DIR_ENV,
+    ):
+        monkeypatch.delenv(env, raising=False)
 
 
-@pytest.mark.skipif(not _SAXON_AVAILABLE, reason="saxonche extra not installed")
-@pytest.mark.skipif(not _STANDARD_INVOICE.exists(), reason="specs/ not present in this checkout")
-def test_en16931_base_validator_runs_against_standard_invoice() -> None:
-    validator = en16931_base_validator()
-    result = validator.validate(_STANDARD_INVOICE.read_bytes())
-    # Not asserting is_valid — the bundled example is a documentation fixture,
-    # not guaranteed schematron-clean, and BR-CO-09 is a known, permanent
-    # false positive for AE's non-EU TRN identifiers (see
-    # validators/schematron.py). Asserting the validator runs to completion
-    # and returns a real ValidationResult is the useful check here.
-    assert result is not None
-    assert isinstance(result.errors, list)
-    assert isinstance(result.warnings, list)
+@pytest.mark.parametrize("name", schematron.PINT_RULE_SETS)
+def test_unset_folder_is_unavailable(name: str) -> None:
+    loader = schematron.pint_loader(schematron.BILLING_DIR_ENV, "trn-invoice", name)
+    run = run_rule_set(name, loader, b"<x/>")
+    assert run.engine == "unavailable"
+    assert run.passed is None
+    assert schematron.BILLING_DIR_ENV in (run.reason or "")
 
 
-@pytest.mark.skipif(not _SAXON_AVAILABLE, reason="saxonche extra not installed")
-@pytest.mark.skipif(not _STANDARD_INVOICE.exists(), reason="specs/ not present in this checkout")
-def test_br_co_09_known_limitation_fires_on_standard_invoice() -> None:
-    """Documents the known, permanent BR-CO-09 false positive for AE TRNs.
+def test_tdd_loaders_need_their_folders() -> None:
+    with pytest.raises(RulesUnavailableError):
+        schematron.tdd_schematron()
+    with pytest.raises(RulesUnavailableError):
+        schematron.tdd_xsd()
 
-    UAE Tax Registration Numbers carry no ISO 3166-1 alpha-2 prefix, so this
-    EU-oriented rule is expected to fire on every genuine AE invoice —
-    confirmed directly against the government-supplied example fixture. See
-    EN16931_BASE_KNOWN_LIMITATIONS_WARNING in tools/validation.py.
-    """
-    validator = en16931_base_validator()
-    result = validator.validate(_STANDARD_INVOICE.read_bytes())
-    assert any(m.rule_id == "BR-CO-09" for m in result.errors)
+
+def test_missing_file_is_unavailable(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(schematron.BILLING_DIR_ENV, str(tmp_path))
+    run = run_rule_set(
+        "pint",
+        schematron.pint_loader(schematron.BILLING_DIR_ENV, "trn-invoice", "absent"),
+        b"<x/>",
+    )
+    assert run.engine == "unavailable"

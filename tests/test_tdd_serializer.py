@@ -1,8 +1,7 @@
 """Tests for the Peppol AE TDD serializer (AE-LC-1).
 
-Schema checks use the OpenPeppol XSD and Schematron kept under ``specs/``. Those files are
-reference material only (not bundled in the wheel), so these tests skip when ``specs/`` is
-absent. Field values mirror specs/tdd/trn-tdd/example/simple.xml.
+The schema and Schematron checks need ``AE_TDD_ARTEFACTS_DIR`` and
+``UBL_21_XSD_DIR`` and are skipped without them. All data here is made up.
 """
 
 from __future__ import annotations
@@ -10,13 +9,12 @@ from __future__ import annotations
 import json
 from datetime import UTC, date, time
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import invoice_data, require_rules, single_category
 from lxml import etree
 from mcp_einvoicing_core import DocumentGenerationError
-from mcp_einvoicing_core.schematron import XSDValidator
 
 from mcp_einvoicing_ae.models.tdd import (
     AETaxDataDocument,
@@ -26,17 +24,11 @@ from mcp_einvoicing_ae.models.tdd import (
 )
 from mcp_einvoicing_ae.tdd_wire_format import AETDDSerializer
 from mcp_einvoicing_ae.tools.generation import AEDocumentGenerator
+from mcp_einvoicing_ae.tools.validation import AEDocumentValidator
+from mcp_einvoicing_ae.validators import schematron
 
-_SPECS = Path(__file__).resolve().parents[1] / "specs"
-_TDD_XSD = _SPECS / "tdd" / "common" / "peppol-tdd-1.0.0.xsd"
-_UBL_DIR = _SPECS / "shared" / "ubl-2.1" / "common"
-_OASIS = "https://docs.oasis-open.org/ubl/os-UBL-2.1/xsdrt/common/"
 _SOURCE_INVOICE = (
     '<ubl:Invoice xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>'
-)
-
-needs_specs = pytest.mark.skipif(
-    not (_TDD_XSD.exists() and _UBL_DIR.exists()), reason="specs/ reference files not present"
 )
 
 
@@ -50,10 +42,12 @@ def _tdd(**overrides: Any) -> AETaxDataDocument:
         issue_time=time(12, 34, 56),
         document_type_code="380",
         currency_code="AED",
-        supplier_trn="123456789",
-        customer_trn="9876543210000",
-        tax_amount=Decimal("2.30"),
-        tax_exclusive_amount=Decimal("282.90"),
+        supplier_name="Example Seller LLC",
+        customer_name="Example Buyer LLC",
+        supplier_trn="100000000100003",
+        customer_trn="100000000200003",
+        tax_amount=Decimal("50.00"),
+        tax_exclusive_amount=Decimal("1000.00"),
     )
     data: dict[str, Any] = {
         "issue_date": date(2025, 4, 14),
@@ -72,19 +66,6 @@ def _tdd(**overrides: Any) -> AETaxDataDocument:
     }
     data.update(overrides)
     return AETaxDataDocument(**data)
-
-
-def _xsd_errors(xml: bytes) -> list[str]:
-    known = {_OASIS + p.name: str(p) for p in _UBL_DIR.glob("*.xsd")}
-    validator = XSDValidator(str(_TDD_XSD), known_imports=known)
-    result = validator.validate(xml)
-    return [] if result.is_valid else [e.text for e in result.errors]
-
-
-@needs_specs
-def test_generated_tdd_is_xsd_valid() -> None:
-    xml = AETDDSerializer().serialize(_tdd())
-    assert _xsd_errors(xml) == []
 
 
 def test_element_order_and_namespace() -> None:
@@ -165,19 +146,94 @@ async def test_generate_tdd_ae_tool_round_trip() -> None:
     assert "<pxs:TaxData" in str(result["xml"])
 
 
-@needs_specs
-def test_generated_tdd_passes_tdd_schematron() -> None:
-    saxonche = pytest.importorskip("saxonche")
-    xslt = _SPECS / "tdd" / "trn-tdd" / "schematron" / "peppol-ae-tdd.xslt"
-    xml = AETDDSerializer().serialize(_tdd())
-    with saxonche.PySaxonProcessor(license=False) as proc:
-        compiled = proc.new_xslt30_processor().compile_stylesheet(stylesheet_file=str(xslt))
-        out = compiled.transform_to_string(xdm_node=proc.parse_xml(xml_text=xml.decode()))
-    failed = [
-        a.get("id")
-        for a in etree.fromstring(out.encode()).iter(
-            "{http://purl.oclc.org/dsdl/svrl}failed-assert"
+def _export_data() -> dict[str, Any]:
+    data = single_category("Z", "0")
+    data.update({"profile_execution_id": "00000001"})
+    data["buyer"] = {
+        "name": "Example Import Pty",
+        "address": {
+            "line_one": "1 Test Road",
+            "city": "Perth",
+            "region": "WA",
+            "country_code": "AU",
+        },
+        "electronic_address": "51824753556",
+        "electronic_address_scheme": "0151",
+        "legal_registration_id": "AB-1",
+    }
+    data["delivery_address"] = dict(data["buyer"]["address"])
+    data["delivery_terms"] = "CIF"
+    return data
+
+
+_REPORTED: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
+    "standard": ({}, invoice_data()),
+    "credit_note": (
+        {"document_type_code": "381"},
+        invoice_data(
+            invoice_type_code="381",
+            credit_note_reason_code="DL8.61.1.A",
+            preceding_invoice_reference="AE-T-0",
+        ),
+    ),
+    "tin_only_seller": ({"supplier_trn": None, "supplier_tin": "1000000003"}, invoice_data()),
+    "trn_and_tin": ({"supplier_tin": "1000000001"}, invoice_data()),
+    "out_of_scope_no_registration": (
+        {"document_type_code": "480", "supplier_trn": None, "tax_amount": Decimal("0")},
+        invoice_data(),
+    ),
+    "export_without_buyer": (
+        {"customer_name": None, "customer_trn": None, "tax_amount": Decimal("0")},
+        _export_data(),
+    ),
+    "foreign_currency": (
+        {
+            "currency_code": "USD",
+            "tax_currency_code": "AED",
+            "tax_amount_in_tax_currency": Decimal("183.63"),
+        },
+        invoice_data(),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", _REPORTED)
+async def test_generated_tdd_passes_the_official_schema_and_rules(name: str) -> None:
+    require_rules(schematron.TDD_DIR_ENV, schematron.UBL_DIR_ENV)
+    changes, data = _REPORTED[name]
+    invoice = await AEDocumentGenerator().generate_invoice_ae(invoice_data=data)
+    tx = _tdd().reported_transactions[0]
+    assert tx.reported_document is not None
+    reported = tx.reported_document.model_copy(update=changes)
+    tdd = _tdd(
+        reported_transactions=[
+            tx.model_copy(
+                update={
+                    "reported_document": reported,
+                    "source_document_xml": str(invoice["xml"]).split("?>", 1)[-1],
+                }
+            )
+        ]
+    )
+    xml = AETDDSerializer().serialize(tdd).decode()
+    result = await AEDocumentValidator().validate_tdd_ae(xml=xml)
+    assert result["errors"] == []
+    assert result["valid"] is True
+
+
+@pytest.mark.parametrize("field", ["supplier_name", "customer_name"])
+def test_party_names_are_mandatory(field: str) -> None:
+    tx = _tdd().reported_transactions[0]
+    assert tx.reported_document is not None
+    doc = tx.reported_document.model_copy(update={field: None})
+    with pytest.raises(DocumentGenerationError, match=field):
+        AETDDSerializer().serialize(
+            _tdd(reported_transactions=[tx.model_copy(update={"reported_document": doc})])
         )
-        if a.get("flag") == "fatal"
-    ]
-    assert failed == []
+
+
+async def test_unknown_tdd_field_is_refused() -> None:
+    payload = json.loads(_tdd().model_dump_json())
+    payload["reported_transactions"][0]["reported_document"]["supplier_vat"] = "x"
+    with pytest.raises(DocumentGenerationError, match="supplier_vat"):
+        await AEDocumentGenerator().generate_tdd_ae(payload)

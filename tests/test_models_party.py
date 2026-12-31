@@ -1,13 +1,15 @@
 """Tests for AEParty — TRN validation and Peppol participant ID derivation.
 
-TRN values are the exact examples from
-specs/pint-ae/trn-invoice/example/Standard tax invoice.xml.
+TRN values are those of
+the official PINT AE "Standard tax invoice" example.
 """
 
 import pytest
+from conftest import invoice_data
 from mcp_einvoicing_core.en16931 import EN16931Address
 from pydantic import ValidationError
 
+from mcp_einvoicing_ae.models.invoice import AEInvoice
 from mcp_einvoicing_ae.models.party import AEParty
 
 _ADDRESS = EN16931Address(
@@ -61,9 +63,17 @@ def test_tin_only_party_accepted() -> None:
     assert party.electronic_address_scheme == "0235"
 
 
-def test_party_without_trn_or_tin_rejected() -> None:
-    with pytest.raises(ValidationError, match="vat_id"):
-        AEParty(name="Nobody", address=_ADDRESS)
+def test_party_without_trn_or_tin_accepted() -> None:
+    """A buyer may lack both; the seller requirement is enforced on the invoice."""
+    party = AEParty(name="Nobody", address=_ADDRESS)
+    assert party.electronic_address is None
+
+
+def test_seller_without_trn_or_tin_rejected() -> None:
+    data = invoice_data()
+    data["seller"]["vat_id"] = None
+    with pytest.raises(ValidationError, match="TRN"):
+        AEInvoice.model_validate(data)
 
 
 @pytest.mark.parametrize("tin", ["123456789", "12345678901", "12345A7890"])

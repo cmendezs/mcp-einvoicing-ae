@@ -53,3 +53,9 @@ docs/node_modules/
 docs/dist/
 docs/.astro/
 docs/src/styles/docs-theme.css
+
+# OpenPeppol material carries no redistribution licence: download it and point
+# the AE_*_ARTEFACTS_DIR variables at it (see specs/README.md)
+specs/pint-ae/
+specs/pint-ae-self-billing/
+specs/tdd/

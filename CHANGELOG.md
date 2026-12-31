@@ -9,6 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+Moves to PINT AE and Peppol AE TDD 1.0.5, and validates with the official rules.
+
+### Added
+- `validate_invoice_ae` runs the official PINT AE rules (shared PINT rules and AE jurisdiction rules), and `validate_tdd_ae` runs the official TDD schema and Schematron. The files come from folders you supply: `AE_PINT_BILLING_ARTEFACTS_DIR`, `AE_PINT_SELFBILLING_ARTEFACTS_DIR`, `AE_TDD_ARTEFACTS_DIR` and `UBL_21_XSD_DIR`. A missing folder or file gives `valid: false` with `engine: "unavailable"`.
+- Invoice fields: seller and buyer `identifiers` (IBT-029 / IBT-046), `legal_registration_id` with type and authority (IBT-030 / IBT-047, BTAE-11/12/15/16), gross price, exemption reason codes, item type, reverse charge goods type, service accounting code, credit note reason code, principal and beneficiary IDs, delivery address and terms, and the AED total of a foreign currency invoice.
+- Credit notes are written under a UBL `CreditNote` root for type codes 381, 81 and 261.
+- TDD fields: supplier and buyer names, supplier TIN, tax currency and tax amount in it.
+
+### Changed
+- **Breaking:** the invoice model now extends core's `EN16931PintInvoice`, and `generate_invoice_ae` writes what the 1.0.5 rules require (price base quantity, tax scheme data, AED line amounts in foreign currency, and so on). Inputs that 0.5.0 accepted can be refused.
+- **Breaking:** input with an unknown field is refused, so no value is silently dropped. Fields PINT AE has no place for are refused too.
+- **Breaking:** the seller needs a TRN (`vat_id`) or a TIN; a buyer may carry neither. The TRN format check applies to parties in the UAE only, so a foreign buyer keeps its own VAT number.
+- **Breaking:** a reverse charge line (`AE`) carries the rate that applies (5 in the UAE) with no VAT charged, instead of being forced to 0.
+- **Breaking:** TDD 1.0.5 requires the supplier name, and the buyer name except on some exports.
+- **Breaking:** `validate_invoice_ae` no longer runs the CEN EN 16931 base rules; results report `engine` and `rulesets`.
+- Requires `mcp-einvoicing-core>=1.44.1`.
+
+### Removed
+- OpenPeppol reference files are no longer kept in the repository, and the source distribution leaves out `specs/`. Earlier releases and the git history are unchanged.
+
+### Fixed
+- Exempt (`E`) and out of scope (`O`) lines are written without a VAT rate.
+- Empty address elements are no longer written.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

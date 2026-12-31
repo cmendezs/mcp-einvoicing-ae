@@ -44,10 +44,11 @@ mcp = EInvoicingMCPServer(
         "(billing + self-billing) UBL 2.1 invoice generation, validation, "
         "and parsing, Peppol AE Tax Data Document (TDD) generation and validation, and "
         "Peppol participant lookup (5-corner transport). "
-        "Schematron validation requires the optional 'xslt2' extra "
-        "(saxonche) — see README. TDD schema (XSD) validation is currently "
-        "unavailable; validate_tdd_ae runs Schematron only and flags this "
-        "explicitly in its result."
+        "Validation runs the official PINT AE 1.0.5 and TDD rules from folders "
+        "the operator supplies (AE_PINT_BILLING_ARTEFACTS_DIR, "
+        "AE_PINT_SELFBILLING_ARTEFACTS_DIR, AE_TDD_ARTEFACTS_DIR, UBL_21_XSD_DIR) "
+        "and needs the 'xslt2' extra. Without them the result is 'unavailable', "
+        "never a pass. Run validate_invoice_ae on every generated invoice."
     ),
 )
 mcp.register_plugin(_register_ae_tools, "ae")

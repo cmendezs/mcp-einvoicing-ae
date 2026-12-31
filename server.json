@@ -6,12 +6,12 @@
     "url": "https://github.com/cmendezs/mcp-einvoicing-ae",
     "source": "github"
   },
-  "version": "0.5.0",
+  "version": "0.6.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "mcp-einvoicing-ae",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "transport": {
         "type": "stdio"
       },
@@ -21,6 +21,30 @@
           "description": "Logging level: DEBUG, INFO (default), WARNING, or ERROR",
           "isRequired": false,
           "format": "string"
+        },
+        {
+          "name": "AE_PINT_BILLING_ARTEFACTS_DIR",
+          "description": "Folder holding the unzipped PINT AE 1.0.5 billing resources; needed to validate billing invoices",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "name": "AE_PINT_SELFBILLING_ARTEFACTS_DIR",
+          "description": "Folder holding the unzipped PINT AE 1.0.5 self-billing resources",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "name": "AE_TDD_ARTEFACTS_DIR",
+          "description": "Folder holding the unzipped Peppol AE TDD 1.0.5 resources",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "name": "UBL_21_XSD_DIR",
+          "description": "OASIS UBL 2.1 xsdrt folder (holding common/); needed to validate a TDD",
+          "isRequired": false,
+          "format": "filepath"
         }
       ]
     }

@@ -5,19 +5,15 @@ The TDD is the UAE's 5th-corner tax-authority reporting document. It is
 AEInvoice — own namespace (``urn:peppol:schema:taxdata:1.0``), own root
 element (``pxs:TaxData``), own Schematron and XSD.
 
-Field/cardinality source: specs/tdd/common/peppol-tdd-1.0.0.xsd (root element
-``TaxData`` / type ``TaxDataType``, `ReportedTransactionType`), cross-checked
-against the worked example specs/tdd/trn-tdd/example/simple.xml. Fields below
-cover the schema's mandatory (``minOccurs="1"``) elements plus the commonly
-populated optional ones seen in the example; this is not a field-for-field
-transcription of the full XSD (e.g. `ReportedDocument`'s nested party/tax
-detail and `CustomContent` are not modeled) — read the XSD directly before
-assuming a field not listed here is unsupported by the format itself.
+Field/cardinality source: the OpenPeppol Peppol AE TDD 1.0.5 schema
+(``peppol-tdd-1.0.0.xsd``, type ``TaxDataType``) and its worked examples. The
+fields below are those the schema and Schematron require plus the common
+optional ones; this is not a field-for-field transcription of the schema.
 
-Transport mechanism: the TDD BIS (``specs/tdd/common/docs/tdd-bis.pdf``, section 1.2)
+Transport mechanism: the TDD BIS (section 1.2)
 states that the issuer's service provider (C2) and the receiver's service provider (C3)
 each send a TDD to the tax authority's service provider (C5) "by using the Peppol
-network", and the compliance document (``tdd-compliance.pdf``) requires the SBDH
+network", and the TDD compliance document requires the SBDH
 ``Sender``/``Receiver`` identifiers to equal ``pxs:ReportingParty``/``pxs:ReceivingParty``
 ``cbc:EndpointID`` (value and ``schemeID``). The TDD therefore travels over the same
 Peppol AS4 channel as a PINT AE invoice, enveloped in an SBDH, not over a separate REST
@@ -53,10 +49,9 @@ __all__ = [
 class TDDParty(BaseModel):
     """Minimal party reference for TDD reporting/receiving parties.
 
-    Source: peppol-tdd-1.0.0.xsd ``ReportingParty``/``ReceivingParty``
-    (``cac:PartyType``, only ``cbc:EndpointID`` observed in the supplied
-    example — the full ``PartyType`` supports far more, but nothing else was
-    populated in any supplied TDD example).
+    Schema elements ``ReportingParty``/``ReceivingParty``
+    (``cac:PartyType``): only ``cbc:EndpointID`` is modeled, as in the
+    official examples.
     """
 
     endpoint_id: str = Field(..., description="cbc:EndpointID value")
@@ -70,9 +65,8 @@ class TDDReportedDocument(BaseModel):
 
     Mandatory per XSD: customization_id, profile_id, issue_date, issue_time,
     document_type_code, document_scope is on the parent TaxData, not here.
-    Only the fields observed in the supplied example are modeled; the XSD
-    additionally allows tax-total and monetary-total detail not transcribed
-    here — read peppol-tdd-1.0.0.xsd directly if that detail is needed.
+    Names, tax registrations, tax totals and the tax exclusive amount are
+    modeled; the schema allows further detail that is not.
     """
 
     customization_id: str = Field(..., description="The reported document's own CustomizationID")
@@ -85,17 +79,31 @@ class TDDReportedDocument(BaseModel):
         ..., description="UNTDID 1001 code of the reported document, e.g. '380'"
     )
     currency_code: str | None = Field(default=None, description="cbc:DocumentCurrencyCode")
+    supplier_name: str | None = Field(
+        default=None, description="Seller legal name (ibt-027), mandatory (ibr-tdd-58)"
+    )
+    customer_name: str | None = Field(
+        default=None,
+        description="Buyer legal name (ibt-044), mandatory unless an export omits the buyer",
+    )
     supplier_trn: str | None = Field(
-        default=None, description="AccountingSupplierParty/PartyTaxScheme/CompanyID"
+        default=None, description="Seller VAT identifier (ibt-031), PartyTaxScheme 'VAT'"
     )
-    customer_trn: str | None = Field(
-        default=None, description="AccountingCustomerParty/PartyTaxScheme/CompanyID"
+    supplier_tin: str | None = Field(
+        default=None, description="Seller tax registration identifier (ibt-032), scheme 'TIN'"
     )
+    customer_trn: str | None = Field(default=None, description="Buyer VAT identifier (ibt-048)")
     supplier_tax_scheme: str = Field(
         default="VAT", description="Supplier PartyTaxScheme/TaxScheme/cbc:ID (ibr-tdd-45)"
     )
     customer_tax_scheme: str = Field(
         default="VAT", description="Customer PartyTaxScheme/TaxScheme/cbc:ID"
+    )
+    tax_currency_code: str | None = Field(
+        default=None, description="cbc:TaxCurrencyCode, when it differs from the document currency"
+    )
+    tax_amount_in_tax_currency: Decimal | None = Field(
+        default=None, description="cac:TaxTotal/cbc:TaxAmount in the tax currency (ibt-111)"
     )
     tax_amount: Decimal | None = Field(
         default=None, description="cac:TaxTotal/cbc:TaxAmount in the document currency (ibt-110)"
@@ -139,11 +147,11 @@ class AETaxDataDocument(BaseModel):
     issue_time: time
     document_type_code: Literal["S"] = Field(
         default="S",
-        description="pxs:DocumentTypeCode — only 'S' observed in supplied examples",
+        description="pxs:DocumentTypeCode: only 'S' in the official examples",
     )
     document_scope: Literal["D"] = Field(
         default="D",
-        description="pxs:DocumentScope — only 'D' observed in supplied examples",
+        description="pxs:DocumentScope: only 'D' in the official examples",
     )
     reporter_role: str = Field(..., description="pxs:ReporterRole, e.g. '01'")
     reporting_party: TDDParty

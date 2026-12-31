@@ -49,6 +49,10 @@ those entries under the new version heading.
 
 ## Release history
 
+### v0.6.0 - 2026-12-31
+
+PINT AE and Peppol AE TDD 1.0.5. Validation runs the official rules from folders the operator supplies, and reports `unavailable` without them. No OpenPeppol file is shipped. Breaking changes to invoice and TDD input: see the changelog. `mcp-einvoicing-core` floor pin raised to `>=1.44.1,<2.0.0`. Full changelog: [`CHANGELOG.md`](CHANGELOG.md).
+
 ### v0.5.0 - 2026-11-30
 
 `AEParty.tin` (10-digit TIN, IBT-032) added for sellers that are not VAT-registered, emitted as a second `PartyTaxScheme` with `TaxScheme/ID` `TIN`. Breaking: `AEParty.vat_id` is now optional, and one of `vat_id` or `tin` is required. Reference documents moved to UAE Electronic Invoicing Guidelines V2.1. `mcp-einvoicing-core` floor pin raised to `>=1.37.0,<2.0.0`. Full changelog: [`CHANGELOG.md`](CHANGELOG.md).

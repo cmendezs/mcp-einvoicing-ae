@@ -29,7 +29,7 @@ DEFAULT_INVOICE_TYPE_CODE: dict[str, str] = {
 }
 
 # Peppol AE Tax Data Document (TDD) — not a UBL invoice, own namespace.
-# Observed in specs/tdd/trn-tdd/example/simple.xml.
+# Observed in the official TDD examples.
 TDD_CUSTOMIZATION_ID = "urn:peppol:taxdata:ae-1"
 TDD_PROFILE_ID = "urn:peppol:taxreporting"
 TDD_NAMESPACE = "urn:peppol:schema:taxdata:1.0"

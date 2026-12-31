@@ -87,7 +87,7 @@ def test_company_id_omitted_when_trade_license_number_unset() -> None:
 
 def test_item_price_extension_math_matches_fixture() -> None:
     """line_net_amount=10486, tax_rate=5 -> vat=524.3, payable=11010.3,
-    matching specs/pint-ae/trn-invoice/example/Standard tax invoice.xml."""
+    matching the official PINT AE "Standard tax invoice" example."""
     xml = AEUBLSerializer().serialize(_invoice())
     root = etree.fromstring(xml)
     ipe = root.find("cac:InvoiceLine/cac:ItemPriceExtension", _NS)

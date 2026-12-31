@@ -1,8 +1,7 @@
 """Tests for AEInvoice / AEInvoiceLine.
 
-Field values below are drawn from
-specs/pint-ae/trn-invoice/example/Standard tax invoice.xml and
-specs/pint-ae-self-billing/trn-invoice/example/Self Billing.xml.
+Field values below follow the official PINT AE "Standard tax invoice" and
+"Self Billing" examples.
 """
 
 from datetime import date

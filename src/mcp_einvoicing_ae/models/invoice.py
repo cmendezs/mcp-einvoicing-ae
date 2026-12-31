@@ -1,18 +1,14 @@
-"""UAE invoice models — extend mcp-einvoicing-core EN16931 base types.
+"""UAE invoice models: PINT AE 1.0.5 billing and self-billing.
 
-PINT AE (billing + self-billing) is a UBL 2.1 CIUS of EN 16931-1:2017 (confirmed
-by CustomizationID/ProfileID inspection — see the package's own compliance
-reference, "Invoice-tree pathway"). Unlike some country packages, AEInvoice does not need a
-bespoke serializer: PINT AE's structural fields map directly onto
-mcp_einvoicing_core.wire_formats.EN16931UBLSerializer/EN16931UBLParser (which
-read CustomizationID from `profile` and ProfileID from `business_process`), so
-`profile` here holds the real BT-24 URN rather than a package-local friendly
-key. `variant` is a convenience input that resolves to the right `profile` /
-`business_process` / default `invoice_type_code` when the caller does not want
-to look up raw URNs themselves.
+PINT AE is a UBL 2.1 specialisation of the Peppol PINT model, so ``AEInvoice``
+extends core's ``EN16931PintInvoice`` (itself an ``EN16931Invoice``). ``profile``
+holds the BT-24 URN and ``business_process`` the BT-23 URN; ``variant`` resolves
+both, and the default ``invoice_type_code``, for callers who do not want to look
+up URNs.
 
-Field/rule citations: the package's own compliance and format references,
-and specs/pint-ae/trn-invoice/example/Standard tax invoice.xml.
+The PINT AE business rules are not implemented here: they run from the operator's
+rules folder (see ``validators/schematron.py``). The model only refuses input it
+cannot write, or that no rule set would accept.
 """
 
 from __future__ import annotations
@@ -21,10 +17,14 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, ClassVar, Literal
 
-from mcp_einvoicing_core.en16931 import EN16931Invoice, EN16931LineItem
-from pydantic import Field, model_validator
+from mcp_einvoicing_core.en16931 import (
+    EN16931AllowanceCharge,
+    EN16931ExtendedLineItem,
+    EN16931PintInvoice,
+)
+from pydantic import Field, field_validator, model_validator
 
-from mcp_einvoicing_ae.models.party import AEParty
+from mcp_einvoicing_ae.models.party import AEAddress, AEParty, as_address_data
 from mcp_einvoicing_ae.standards.pint_ae import (
     CUSTOMIZATION_IDS,
     DEFAULT_INVOICE_TYPE_CODE,
@@ -33,74 +33,111 @@ from mcp_einvoicing_ae.standards.pint_ae import (
 
 AEProfileVariant = Literal["billing", "selfbilling"]
 
+#: Type codes written under a UBL ``CreditNote`` root.
+CREDIT_NOTE_TYPE_CODES = frozenset({"381", "81", "261"})
+
 
 class AEVatCategory(StrEnum):
-    """UNCL5305 VAT category codes observed in PINT AE examples.
-
-    Source: the package's own compliance reference, "Currency and VAT rates" —
-    category letters S, AE, E, O, Z appear in supplied example filenames
-    (Doc-level-allowance-AE-category.xml, etc.), mapped against the
-    Aligned-TaxCategoryCodes.gc codelist. The full semantics of each code
-    beyond the letter itself are `[NEED:]` per that file — read
-    specs/pint-ae/trn-invoice/codelist/Aligned-TaxCategoryCodes.gc directly
-    before relying on anything beyond the bare code value.
-    """
+    """VAT category codes PINT AE accepts (rule ibr-139-ae)."""
 
     STANDARD = "S"
     REVERSE_CHARGE = "AE"
     EXEMPT = "E"
     NOT_SUBJECT = "O"
     ZERO_RATED = "Z"
+    MARGIN_SCHEME = "N"
 
 
-# Standard UAE VAT rate (ibr-190-ae): 5.00%. See the package's own compliance
-# reference, "Currency and VAT rates", for the citation. Reduced/zero-rate statutory basis
-# remains [NEED:] there — only the standard-rate numeric value is used here.
+# Standard UAE VAT rate (rule ibr-190-ae).
 AE_STANDARD_VAT_RATE = Decimal("5.00")
 
 
-class AEInvoiceLine(EN16931LineItem):
-    """PINT AE invoice line (BG-25), narrowing `tax_category` to the observed UNCL5305 set."""
+class AEAllowanceCharge(EN16931AllowanceCharge):
+    """Allowance or charge with the VAT exemption reason code PINT AE asks for on E."""
+
+    exemption_reason_code: str | None = Field(
+        None,
+        description="Exemption reason code of the VAT category (IBT-196 / IBT-198)",
+    )
+
+
+class AELineAllowanceCharge(EN16931AllowanceCharge):
+    """Line allowance or charge (IBG-27 / IBG-28).
+
+    PINT AE gives it no VAT category of its own: it follows the line. ``tax_category``
+    and ``tax_rate`` may be left out, and are refused when they differ from the line.
+    """
+
+    tax_category: str = ""
+    tax_rate: Decimal = Decimal("0")
+
+
+class AEInvoiceLine(EN16931ExtendedLineItem):
+    """PINT AE invoice line (IBG-25)."""
 
     tax_category: AEVatCategory = AEVatCategory.STANDARD
+    line_allowances: list[AELineAllowanceCharge] = Field(default_factory=list)  # type: ignore[assignment]
+    gross_unit_price: Decimal | None = Field(
+        None,
+        ge=Decimal("0"),
+        description="Item gross price (IBT-148). Defaults to unit_price (no discount).",
+    )
+    exemption_reason_code: str | None = Field(
+        None, description="VAT exemption reason code, required for category E (ibr-167-ae)"
+    )
+    exemption_reason: str | None = Field(None, description="VAT exemption reason text")
+    item_type: Literal["G", "S", "B"] | None = Field(
+        None, description="Item type (BTAE-13): G goods, S services, B both"
+    )
+    goods_type_code: str | None = Field(
+        None,
+        description="Type of goods or services subject to reverse charge, cbc:NatureCode",
+    )
+    service_accounting_code: str | None = Field(
+        None, description="Service accounting code (BTAE-17), written with schemeID SAC"
+    )
 
     @model_validator(mode="after")
     def _check_tax_rate_matches_category(self) -> AEInvoiceLine:
-        """ibr-190-ae: a standard-rated line (category S) must carry exactly
-        5.00%. All other observed categories (reverse charge, exempt,
-        not-subject, zero-rated) must carry 0 — this is definitionally safe
-        per EN 16931 BR-{Z,E,AE,O}-05, already enforced independently of any
-        AE-specific citation. The statutory basis for the zero-rate
-        categories beyond the bare UNCL5305 code is `[NEED:]` per the
-        package's own compliance reference, "Currency and VAT rates" — only
-        the standard-rate numeric value (ibr-190-ae) is sourced from there.
+        """S carries 5.00% (ibr-190-ae); E, O and Z carry 0; N is above 0.
+
+        Reverse charge (AE) lines carry the rate that applies, with no VAT charged
+        (official reverse charge example).
         """
-        if self.tax_category == AEVatCategory.STANDARD:
-            if self.tax_rate != AE_STANDARD_VAT_RATE:
-                raise ValueError(
-                    f"Standard-rated line (category S) must carry tax_rate="
-                    f"{AE_STANDARD_VAT_RATE}, got {self.tax_rate} (ibr-190-ae)"
-                )
-        elif self.tax_rate != Decimal("0"):
+        category = self.tax_category
+        if category == AEVatCategory.STANDARD and self.tax_rate != AE_STANDARD_VAT_RATE:
             raise ValueError(
-                f"Category {self.tax_category.value!r} lines must carry tax_rate=0, "
-                f"got {self.tax_rate}"
+                f"Standard-rated line (category S) must carry tax_rate="
+                f"{AE_STANDARD_VAT_RATE}, got {self.tax_rate} (ibr-190-ae)"
             )
+        if category in (
+            AEVatCategory.EXEMPT,
+            AEVatCategory.NOT_SUBJECT,
+            AEVatCategory.ZERO_RATED,
+        ) and self.tax_rate != Decimal("0"):
+            raise ValueError(
+                f"Category {category.value!r} lines must carry tax_rate=0, got {self.tax_rate}"
+            )
+        if category == AEVatCategory.MARGIN_SCHEME and self.tax_rate <= 0:
+            raise ValueError("Category 'N' lines must carry a tax_rate above 0 (ibr-111-ae)")
+        for allowance in self.line_allowances:
+            if allowance.tax_category not in ("", category.value) or allowance.tax_rate not in (
+                Decimal("0"),
+                self.tax_rate,
+            ):
+                raise ValueError(
+                    "A line allowance or charge takes the VAT category and rate of its line."
+                )
+        if self.gross_unit_price is not None and self.gross_unit_price < self.unit_price:
+            raise ValueError("gross_unit_price (IBT-148) cannot be below unit_price (IBT-146)")
         return self
 
 
-class AEInvoice(EN16931Invoice):
-    """UAE e-invoice — PINT AE billing or self-billing profile.
+class AEInvoice(EN16931PintInvoice):
+    """UAE e-invoice, PINT AE billing or self-billing profile.
 
-    `profile` (BT-24) and `business_process` (BT-23) hold the real Peppol URNs
-    directly (see module docstring for why), copied verbatim from
-    the package's own format reference's Profile URNs table:
-
-        billing:      urn:peppol:pint:billing-1@ae-1     / urn:peppol:bis:billing
-        selfbilling:  urn:peppol:pint:selfbilling-1@ae-1  / urn:peppol:bis:selfbilling
-
-    `variant` is a convenience constructor input only — pass either `variant`
-    or explicit `profile`/`business_process`, not a mix that disagrees.
+    ``tax_point_date_code`` is the Frequency of billing (IBT-008) in PINT AE.
+    Pass either ``variant`` or explicit ``profile`` and ``business_process``.
     """
 
     _allowed_profiles: ClassVar[frozenset[str]] = frozenset(CUSTOMIZATION_IDS.values())
@@ -110,37 +147,48 @@ class AEInvoice(EN16931Invoice):
         ...,
         pattern=r"^[01]{8}$",
         description=(
-            "8-bit invoice-type flag string (BTAE-02) — unconditionally "
-            "mandatory in PINT AE (ibr-154-ae), emitted as cbc:ProfileExecutionID. "
-            "Each position is a boolean flag per the PINT AE codelist; see "
-            "specs/pint-ae/trn-invoice/codelist/ for bit-position semantics "
-            "before relying on anything beyond the raw pattern."
+            "Invoice transaction type code (BTAE-02), 8 flags: free trade zone, deemed supply, "
+            "margin scheme, summary invoice, continuous supply, disclosed agent, e-commerce, "
+            "exports. Written as cbc:ProfileExecutionID."
         ),
     )
     seller: AEParty
     buyer: AEParty
     line_items: list[AEInvoiceLine]  # type: ignore[assignment]
+    allowances_charges: list[AEAllowanceCharge] = Field(default_factory=list)  # type: ignore[assignment]
     currency_code: str = "AED"
 
-    @model_validator(mode="after")
-    def _require_document_uuid(self) -> AEInvoice:
-        """ibr-193-ae: cbc:UUID (BTAE-07) is unconditionally mandatory in
-        PINT AE, unlike the base EN16931Invoice where document_uuid
-        (inherited from core v1.25.0) is optional."""
-        if not self.document_uuid:
-            raise ValueError(
-                "document_uuid is mandatory for PINT AE invoices (BTAE-07, ibr-193-ae)"
-            )
-        return self
+    credit_note_reason_code: str | None = Field(
+        None, description="Credit note reason code (BTAE-03), cac:DiscrepancyResponse"
+    )
+    principal_id: str | None = Field(
+        None,
+        description="Principal ID (BTAE-14) of disclosed agent billing, cac:SellerSupplierParty",
+    )
+    beneficiary_id: str | None = Field(
+        None, description="Beneficiary ID of a free trade zone supply, cac:BuyerCustomerParty"
+    )
+    delivery_address: AEAddress | None = Field(
+        None, description="Deliver to address (IBG-15), for e-commerce and export invoices"
+    )
+    delivery_party_name: str | None = Field(None, description="Deliver to party name")
+    delivery_terms: str | None = Field(None, description="Delivery terms code (Incoterms)")
+    aed_total_incl_vat: Decimal | None = Field(
+        None,
+        description=(
+            "Invoice total with VAT in AED (BTAE-20), required when the invoice currency is not AED"
+        ),
+    )
+
+    @field_validator("delivery_address", mode="before")
+    @classmethod
+    def _accept_core_address(cls, value: Any) -> Any:
+        return as_address_data(value)
 
     @model_validator(mode="before")
     @classmethod
     def _resolve_variant(cls, data: Any) -> Any:
-        """Fill `profile`/`business_process`/`invoice_type_code` from `variant` when unset.
-
-        Runs before field validation so EN16931Invoice's own validators
-        (_require_tax_lines, _check_profile_urn) see a fully populated instance.
-        """
+        """Fill ``profile``/``business_process``/``invoice_type_code`` from ``variant``."""
         if not isinstance(data, dict):
             return data
         variant: AEProfileVariant = data.get("variant") or "billing"
@@ -150,3 +198,49 @@ class AEInvoice(EN16931Invoice):
         data.setdefault("invoice_type_code", DEFAULT_INVOICE_TYPE_CODE[variant])
         data.setdefault("variant", variant)
         return data
+
+    @model_validator(mode="after")
+    def _require_document_uuid(self) -> AEInvoice:
+        """ibr-193-ae: cbc:UUID (BTAE-07) is mandatory."""
+        if not self.document_uuid:
+            raise ValueError(
+                "document_uuid is mandatory for PINT AE invoices (BTAE-07, ibr-193-ae)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _require_seller_tax_identifier(self) -> AEInvoice:
+        """ibr-177-ae: the seller needs a TRN or a TIN."""
+        if self.seller.vat_id is None and self.seller.tin is None:
+            raise ValueError("seller needs vat_id (TRN) or tin (ibr-177-ae)")
+        return self
+
+    @model_validator(mode="after")
+    def _refuse_unwritable_fields(self) -> AEInvoice:
+        """Refuse fields PINT AE has no place for, rather than drop or misplace them."""
+        if self.invoice_type_code_name:
+            raise ValueError("invoice_type_code_name has no place in PINT AE.")
+        if self.credit_note_reason_code and self.invoice_type_code not in CREDIT_NOTE_TYPE_CODES:
+            raise ValueError("credit_note_reason_code applies to credit notes only.")
+        if self.tax_representative is not None:
+            written = {"name", "address", "vat_id"}
+            extra = [
+                name
+                for name, value in self.tax_representative
+                if name not in written and value not in (None, [])
+            ]
+            if extra:
+                raise ValueError(
+                    f"tax_representative carries name, address and vat_id only, not {extra}."
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _require_exchange_rate(self) -> AEInvoice:
+        """A foreign currency invoice states its line amounts in AED (BTAE-08/10)."""
+        if self.currency_code != "AED" and self.exchange_rate is None:
+            raise ValueError(
+                "exchange_rate is required when currency_code is not AED: the line amounts "
+                "in AED (BTAE-08, BTAE-10) are computed from it."
+            )
+        return self

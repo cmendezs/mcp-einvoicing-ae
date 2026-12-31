@@ -1,76 +1,74 @@
-"""Schematron validation support for mcp-einvoicing-ae.
+"""The rule sets this package runs, read from operator-supplied folders.
 
-v0.1.0 bundled four self-compiled OpenPeppol-derived stylesheets under
-``mcp_einvoicing_ae/rules/`` (``pint-ubl-billing.xslt``,
-``pint-ubl-selfbilling.xslt``, ``pint-jurisdiction-ae.xslt``,
-``peppol-ae-tdd.xslt``, plus ``peppol-tdd-1.0.0.xsd`` for XSD-level TDD
-checks). None of the underlying ``.sch``/``.xsd`` sources under ``specs/``
-carry a redistribution grant — same finding already made for
-``mcp-einvoicing-be``/``mcp-ksef-pl``'s Peppol BIS 3.0 overlay and
-``mcp-invoicenow-sg``'s PINT-SG overlay. v0.1.0's own module docstring argued
-this was "moot" here because the files were supplied directly by the user
-rather than fetched from the web — that reasoning was wrong: being
-user-supplied only means Claude did not autonomously retrieve copyrighted
-material (a separate, process-level concern), it says nothing about whether
-this project holds redistribution rights to bundle the content into a
-published PyPI wheel. All five files are removed in v0.2.0.
+The PINT AE and Peppol AE TDD files are OpenPeppol material with no
+redistribution grant, so this package ships none of them, compiled or not. The
+operator unzips each official resource archive (version 1.0.5) and names the
+folder in an environment variable:
 
-What replaces PINT AE structural/jurisdiction validation:
-``mcp_einvoicing_core.schematron_artifacts.en16931_base_schematron_validator()``
-(core >=1.18.0) — the same licensing-clean, EUPL 1.2-sourced CEN EN16931 base
-Schematron (``BR-*`` rules only) that ``mcp-einvoicing-be`` v0.8.0 and
-``mcp-ksef-pl`` v0.6.0 already consume. Unlike ``mcp-invoicenow-sg`` (blocked
-by an unsourced GST-category-to-UNCL5305 crosswalk), AE has no equivalent
-blocker: ``AEInvoice`` uses the ``Aligned-TaxCategoryCodes.gc`` codelist,
-which the "Aligned" name itself signals as UNCL5305-derived (confirmed by
-example values ``S``/``AE``/``E``/``O``/``Z`` — see the package's own
-compliance reference), and AE's serializer is core's own
-``EN16931UBLSerializer`` unmodified, which already emits ``TaxScheme/ID``
-as the literal ``"VAT"`` (verified in
-``mcp-einvoicing-core/src/mcp_einvoicing_core/wire_formats.py``) — no GST/VAT
-rewrite step like SG's ``_gst_to_vat_for_base_validation`` is needed.
+- ``AE_PINT_BILLING_ARTEFACTS_DIR``: the PINT AE billing archive, holding
+  ``trn-invoice/schematron/`` and ``trn-creditnote/schematron/``.
+- ``AE_PINT_SELFBILLING_ARTEFACTS_DIR``: the PINT AE self-billing archive,
+  same layout.
+- ``AE_TDD_ARTEFACTS_DIR``: the TDD archive, holding
+  ``trn-tdd/schematron/peppol-ae-tdd.xslt`` and ``common/peppol-tdd-1.0.0.xsd``.
+- ``UBL_21_XSD_DIR``: the OASIS UBL 2.1 ``xsdrt`` folder (holding ``common/``),
+  which the TDD schema imports.
 
-Known, permanent scope limitation (not a data bug): ``BR-CO-09`` ("the Seller
-VAT identifier... shall have a prefix in accordance with ISO code ISO
-3166-1 alpha-2") fires on every genuine AE invoice, because UAE Tax
-Registration Numbers (see ``TaxIdentifier.validate_ae_trn()``) are bare
-15-digit numerics with no country-code prefix — confirmed directly against
-the government-supplied
-``specs/pint-ae/trn-invoice/example/Standard tax invoice.xml`` fixture,
-whose ``PartyTaxScheme/CompanyID`` values (``198765432102003``,
-``134567890123003``) carry no ISO prefix. This is a structural mismatch
-between an EU-designed rule and a non-EU jurisdiction, not something a
-validation-only data transform can correct (unlike SG's TaxScheme/ID
-mismatch, which was a literal renaming and a genuine mapping between clean
-equivalents). ``EN16931_BASE_KNOWN_LIMITATIONS_WARNING`` in
-``tools/validation.py`` discloses this on every result rather than silently
-filtering the finding out of ``errors``.
-
-What is NOT replaced: the PINT-AE jurisdiction overlay (the ``ibr-*-ae``
-rules removed with ``pint-jurisdiction-ae.xslt``) and Peppol AE TDD
-validation (``peppol-ae-tdd.xslt`` / ``peppol-tdd-1.0.0.xsd``) have no
-licensing-clean substitute anywhere in core or elsewhere in this project —
-core provides no TDD capability at all (confirmed via core's own capability
-index, no match). ``validate_tdd_ae`` in
-``tools/validation.py`` now always returns an explicit
-``engine="unavailable"`` result rather than silently omitting the check.
-Both gaps stay blocked on the same external OpenPeppol licensing question as
-``[CORE-PEPPOL-SCHEMATRON-1]``.
+The archives state no version, so a ``release.json`` such as
+``{"version": "1.0.5"}`` in a folder is optional and is reported when present.
+A missing folder or file gives the result ``unavailable``, never a pass.
 """
 
 from __future__ import annotations
 
-from mcp_einvoicing_core.schematron import BaseStructuredValidator
-from mcp_einvoicing_core.schematron_artifacts import en16931_base_schematron_validator
+from functools import lru_cache
+from pathlib import Path
 
-__all__ = ["en16931_base_validator"]
+from mcp_einvoicing_core.rules_loader import RuleLoader, load_rules, rules_file, rules_folder
+from mcp_einvoicing_core.schematron import BaseStructuredValidator, XSDValidator
+
+BILLING_DIR_ENV = "AE_PINT_BILLING_ARTEFACTS_DIR"
+SELFBILLING_DIR_ENV = "AE_PINT_SELFBILLING_ARTEFACTS_DIR"
+TDD_DIR_ENV = "AE_TDD_ARTEFACTS_DIR"
+UBL_DIR_ENV = "UBL_21_XSD_DIR"
+
+#: PINT AE release the serializer and the tests are built against.
+PINT_AE_VERSION = "1.0.5"
+
+#: The two Schematron files that together make a PINT AE invoice verdict.
+PINT_RULE_SETS = ("PINT-UBL-validation-preprocessed", "PINT-jurisdiction-aligned-rules")
+
+_UBL_URL = "https://docs.oasis-open.org/ubl/os-UBL-2.1/xsdrt/common/"
+_UBL_COMMON = (
+    "UBL-UnqualifiedDataTypes-2.1.xsd",
+    "UBL-CommonBasicComponents-2.1.xsd",
+    "UBL-CommonAggregateComponents-2.1.xsd",
+    "UBL-CommonExtensionComponents-2.1.xsd",
+)
 
 
-def en16931_base_validator() -> BaseStructuredValidator:
-    """Return core's bundled, licensing-clean CEN EN16931 base Schematron validator.
+def pint_loader(env: str, transaction: str, name: str) -> RuleLoader:
+    """Loader of one PINT AE stylesheet; *transaction* is ``trn-invoice`` or ``trn-creditnote``."""
 
-    Raises:
-        ImportError: If the optional ``saxonche`` extra (XSLT 3.0 engine) is
-            not installed.
-    """
-    return en16931_base_schematron_validator()
+    def load() -> tuple[BaseStructuredValidator, str | None]:
+        return load_rules(env, f"{transaction}/schematron/{name}.xslt", require_version=False)
+
+    return load
+
+
+def tdd_schematron() -> tuple[BaseStructuredValidator, str | None]:
+    return load_rules(TDD_DIR_ENV, "trn-tdd/schematron/peppol-ae-tdd.xslt", require_version=False)
+
+
+@lru_cache(maxsize=4)
+def _xsd(path: Path, ubl_common: Path) -> BaseStructuredValidator:
+    imports = {_UBL_URL + name: str(ubl_common / name) for name in _UBL_COMMON}
+    return XSDValidator(path, known_imports=imports)
+
+
+def tdd_xsd() -> tuple[BaseStructuredValidator, str | None]:
+    path = rules_file(rules_folder(TDD_DIR_ENV), "common/peppol-tdd-1.0.0.xsd", TDD_DIR_ENV)
+    ubl = rules_folder(UBL_DIR_ENV)
+    for name in _UBL_COMMON:
+        rules_file(ubl, f"common/{name}", UBL_DIR_ENV)
+    return _xsd(path, ubl / "common"), None

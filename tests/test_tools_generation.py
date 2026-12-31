@@ -1,7 +1,7 @@
 """Tests for AEDocumentGenerator.generate_invoice_ae.
 
-Fixture values mirror test_models_invoice.py's _base_kwargs (drawn from
-specs/pint-ae/trn-invoice/example/Standard tax invoice.xml).
+Fixture values mirror test_models_invoice.py's _base_kwargs (following
+the official PINT AE "Standard tax invoice" example).
 """
 
 from datetime import date

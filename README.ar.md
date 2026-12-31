@@ -18,56 +18,28 @@
 [`mcp-einvoicing-core`](https://github.com/cmendezs/mcp-einvoicing-core)، الذي يوفر محرك
 التحقق المشترك، وتجريدات EN 16931، وأدوات شبكة Peppol.
 
-أصبحت فواتير PINT AE المُولَّدة مطابقة هيكلياً: يتم إصدار `cbc:UUID` وَ`cbc:ProfileExecutionID`
-وَ`cac:ItemPriceExtension` لكل بند، إضافة إلى `trade_license_number`، وتُستعاد جميعها عند
-التحليل عبر `parse_invoice_ae`. أصبح معدل ضريبة القيمة المضافة القياسي 5.00% مفروضاً عبر مدقق
-نموذجي، كما تتوفر أداة للبحث عن مشاركي شبكة Peppol. تتحقق الأداة `validate_invoice_ae` فقط وفق
-مخطط Schematron الأساسي المشترك CEN EN16931 (وليس طبقة الولاية القضائية PINT AE)؛ وتُعيد الأداة
-`validate_tdd_ae` حالياً نتيجة "غير متاحة" — انظر [المعايير المدعومة](#المعايير-المدعومة)
-وَ[الأدوات المتاحة](#الأدوات-المتاحة) أدناه.
-
-يُصنَّف ملف PINT AE (الفوترة) لدى هيئة Peppol الإماراتية بحالة **Status: Final**، الإصدار
-1.0.4 (2026-06-02)؛ وتُصنَّف وثيقة بيانات الضريبة Peppol AE TDD بحالة Status: Final، الإصدار
-1.0.4 (2026-07-23). للاطلاع على المراجع الكاملة: [`specs/README.md`](specs/README.md).
+تُنشئ الحزمة فواتير وإشعارات دائنة بصيغة PINT AE ووثائق بيانات الضريبة Peppol AE TDD، وتحلّل
+الفواتير إلى النموذج نفسه، وتتحقق من النوعين بالقواعد الرسمية. ملفات القواعد غير مرفقة بالحزمة:
+تنزّلها مرة واحدة وتحدّد مجلداتها (انظر [الإعداد](#الإعداد)). تستهدف الحزمة الإصدار 1.0.5 من PINT AE
+وTDD.
 
 ## المعايير المدعومة
 
-- **PINT AE (الفوترة)** — UBL 2.1، `CustomizationID: urn:peppol:pint:billing-1@ae-1`،
-  `ProfileID: urn:peppol:bis:billing`. الإصدار 1.0.4 (2026-06-02).
-- **PINT AE (الفوترة الذاتية)** — `CustomizationID: urn:peppol:pint:selfbilling-1@ae-1`،
-  `ProfileID: urn:peppol:bis:selfbilling`.
-- **وثيقة بيانات الضريبة Peppol AE TDD** — وثيقة الإبلاغ للزاوية الخامسة المرسَلة إلى الهيئة
-  الاتحادية للضرائب؛ لها مساحة اسم XML خاصة بها (`urn:peppol:schema:taxdata:1.0`)، وليست فاتورة
-  UBL. الإصدار 1.0.4 (2026-07-23).
+- **PINT AE (الفوترة)**: UBL 2.1، `CustomizationID: urn:peppol:pint:billing-1@ae-1`،
+  `ProfileID: urn:peppol:bis:billing`. الإصدار 1.0.5.
+- **PINT AE (الفوترة الذاتية)**: `CustomizationID: urn:peppol:pint:selfbilling-1@ae-1`،
+  `ProfileID: urn:peppol:bis:selfbilling`. الإصدار 1.0.5.
+- **وثيقة بيانات الضريبة Peppol AE TDD**: وثيقة الإبلاغ للزاوية الخامسة المرسَلة إلى الهيئة
+  الاتحادية للضرائب، ولها مساحة اسم XML خاصة بها (`urn:peppol:schema:taxdata:1.0`). الإصدار 1.0.5.
 
-البرنامج الإماراتي هو نموذج Peppol لامركزي بخمس زوايا يمر عبر مزودي خدمة معتمدين (ASPs)،
-يضيف مسار إبلاغ إلى السلطة الضريبية (وثيقة TDD أعلاه) يتجاوز التبادل رباعي الزوايا المستخدم في
-بقية حزم هذه العائلة. مسار شجرة الفاتورة مؤكَّد وهو `EN16931Invoice` (فملف PINT AE هو نسخة
-تخصيص من UBL 2.1 لمعيار EN 16931-1:2017) — ولم يُعثر على أي ربط بصيغة JSON في المواصفات
-الموفَّرة.
+البرنامج الإماراتي هو نموذج Peppol لامركزي بخمس زوايا يمر عبر مزودي خدمة معتمدين، ويضيف مسار
+إبلاغ إلى السلطة الضريبية (وثيقة TDD) إلى التبادل رباعي الزوايا المعتاد. وفق مواصفة TDD BIS تنتقل
+وثيقة TDD عبر شبكة Peppol نفسها المستخدمة للفاتورة، داخل غلاف SBDH يطابق فيه المُرسِل والمستلم
+نقطتَي النهاية للطرفين المُبلِّغ والمستلِم. يبني هذا الخادم الوثيقة، وتتولى نقطة وصول Peppol لديك
+إرسالها.
 
-يعيد `AEInvoice` استخدام
-`mcp_einvoicing_core.wire_formats.EN16931UBLSerializer`/`EN16931UBLParser` مباشرةً بدلاً من
-مُسلسِل مخصص، إذ يحمل الحقلان `profile`/`business_process` معرفات Peppol الفعلية. يحمل الحقل
-`AEParty.vat_id` رقم TRN المكوَّن من 15 رقماً، ويُتحقق من صيغته عبر
-`TaxIdentifier.validate_ae_trn()` (الإصدار 1.22.0 من المكتبة المشتركة)؛ ويُشتق معرف مشارك
-Peppol (TIN) تلقائياً من أول 10 أرقام منه. أما الطرف غير المسجَّل في ضريبة القيمة المضافة فيُزوِّد بدلاً من ذلك الحقل `AEParty.tin` (10 أرقام)، ويُصدَر كعنصر `cac:PartyTaxScheme` ثانٍ بقيمة `TaxScheme/ID` تساوي `TIN` (IBT-032)؛ ويلزم أحد المعرّفين على الأقل (القاعدة `ibr-177-ae`، الملحق 6 من الدليل الإصدار V2.1). يُمثّل `AETaxDataDocument` الحقول الإلزامية لوثيقة
-TDD وتُسلسله الأداة `generate_tdd_ae` إلى XML بصيغة `pxs:TaxData`؛ وهو ليس فاتورة UBL وليس مبنياً على `AEInvoice`. تعيد أدوات MCP استخدام هذه البنية مباشرةً —
-انظر [الأدوات المتاحة](#الأدوات-المتاحة) لمعرفة ما تغطيه وما لا تغطيه. وفق مواصفة TDD BIS تنتقل وثيقة TDD عبر شبكة Peppol نفسها
-المستخدمة للفاتورة (من مزوّد الخدمة C2 أو C3 إلى مزوّد خدمة الهيئة C5)، داخل غلاف SBDH يطابق معرّفا
-المُرسِل والمستلم فيه نقطتَي النهاية للطرفين المُبلِّغ والمستلِم؛ والإرسال وظيفة نقطة الوصول، لذا يبني هذا
-الخادم الوثيقة ويترك الإرسال لنقطة وصول Peppol لديك. للتفاصيل
-الكاملة: [`specs/README.md`](specs/README.md).
-
-**نطاق التحقق اعتباراً من v0.2.0:** تتحقق الأداة `validate_invoice_ae` وفق مخطط Schematron
-الأساسي CEN EN16931 فقط (القواعد البنيوية والحسابية/الإجمالية، المشتركة مع
-`mcp-einvoicing-be`/`mcp-ksef-pl`) — وليس وفق قواعد الولاية القضائية لـPINT AE (قواعد
-`ibr-*-ae`). من المتوقع أن تظهر القاعدة `BR-CO-09` (يجب أن يحمل معرف ضريبة القيمة المضافة بادئة
-ISO 3166-1 alpha-2) في كل فاتورة إماراتية أصيلة، إذ لا تحمل أرقام TRN الإماراتية أي بادئة دولة؛
-وهذا أمر مُفصَح عنه في كل نتيجة، وليس عيباً في بياناتك. لا يتوفر حالياً أي تحقق للأداة
-`validate_tdd_ae` على الإطلاق. ضمّن الإصدار v0.1.0 خمسة ملفات مُجمَّعة ذاتياً مشتقة من مصادر
-Schematron/XSD الخاصة بـPINT AE وTDD لدى OpenPeppol دون تأكيد حقوق إعادة التوزيع — أُزيلت في
-الإصدار v0.2.0. راجع [`CHANGELOG.md`](CHANGELOG.md).
+لا تُفحص الفاتورة المُولَّدة إلا عند تشغيل `validate_invoice_ae` عليها. المصادر والإصدارات:
+[`specs/README.md`](specs/README.md).
 
 ## التثبيت
 
@@ -103,11 +75,16 @@ uv sync --all-extras
 
 | المتغير | مطلوب | القيمة الافتراضية | الوصف |
 |---|---|---|---|
+| `AE_PINT_BILLING_ARTEFACTS_DIR` | للتحقق من فواتير الفوترة | لا يوجد | موارد PINT AE للفوترة بعد فك ضغطها (تضم `trn-invoice/schematron/` و`trn-creditnote/schematron/`) |
+| `AE_PINT_SELFBILLING_ARTEFACTS_DIR` | للتحقق من فواتير الفوترة الذاتية | لا يوجد | موارد PINT AE للفوترة الذاتية، بالبنية نفسها |
+| `AE_TDD_ARTEFACTS_DIR` | للتحقق من وثيقة TDD | لا يوجد | موارد TDD بعد فك ضغطها (تضم `trn-tdd/schematron/` و`common/`) |
+| `UBL_21_XSD_DIR` | للتحقق من وثيقة TDD | لا يوجد | مجلد `xsdrt` الخاص بمعيار OASIS UBL 2.1 (يضم `common/`) |
 | `LOG_LEVEL` | لا | `INFO` | مستوى السجل: `DEBUG` أو `INFO` أو `WARNING` أو `ERROR` |
 
-تُضاف المتغيرات الخاصة بالدولة (نقاط النقل، وبيانات الاعتماد، ومفاتيح تبديل البيئة) بمجرد أن
-توثّقها المواصفة. راجع [`.env.example`](.env.example). لا يحتاج هذا الخادم إلى بيانات اعتماد
-للتشغيل حالياً.
+نزّل أرشيفَي موارد PINT AE وأرشيف TDD من [OpenPeppol](https://docs.peppol.eu/poac/ae/) وفك ضغط كل
+منها في مجلد مستقل. لا تحمل هذه الملفات ترخيصاً بإعادة التوزيع، لذلك لا تتضمنها الحزمة. ويتطلب
+تشغيلها الإضافة `xslt2` (`saxonche`). يؤدي غياب مجلد أو ملف أو الإضافة إلى نتيجة `valid: false` مع
+`engine: "unavailable"`. لا يحتاج هذا الخادم إلى بيانات اعتماد. راجع [`.env.example`](.env.example).
 
 ## التكامل مع Claude Desktop
 
@@ -118,7 +95,13 @@ uv sync --all-extras
   "mcpServers": {
     "einvoicing-ae": {
       "command": "uvx",
-      "args": ["mcp-einvoicing-ae"]
+      "args": ["mcp-einvoicing-ae[xslt2]"],
+      "env": {
+        "AE_PINT_BILLING_ARTEFACTS_DIR": "/path/to/pint-ae-billing",
+        "AE_PINT_SELFBILLING_ARTEFACTS_DIR": "/path/to/pint-ae-selfbilling",
+        "AE_TDD_ARTEFACTS_DIR": "/path/to/pint-ae-tdd",
+        "UBL_21_XSD_DIR": "/path/to/ubl-2.1/xsdrt"
+      }
     }
   }
 }
@@ -135,7 +118,13 @@ uv sync --all-extras
   "mcpServers": {
     "einvoicing-ae": {
       "command": "uvx",
-      "args": ["mcp-einvoicing-ae"]
+      "args": ["mcp-einvoicing-ae[xslt2]"],
+      "env": {
+        "AE_PINT_BILLING_ARTEFACTS_DIR": "/path/to/pint-ae-billing",
+        "AE_PINT_SELFBILLING_ARTEFACTS_DIR": "/path/to/pint-ae-selfbilling",
+        "AE_TDD_ARTEFACTS_DIR": "/path/to/pint-ae-tdd",
+        "UBL_21_XSD_DIR": "/path/to/ubl-2.1/xsdrt"
+      }
     }
   }
 }
@@ -154,7 +143,13 @@ uv sync --all-extras
   "mcpServers": {
     "einvoicing-ae": {
       "command": "uvx",
-      "args": ["mcp-einvoicing-ae"],
+      "args": ["mcp-einvoicing-ae[xslt2]"],
+      "env": {
+        "AE_PINT_BILLING_ARTEFACTS_DIR": "/path/to/pint-ae-billing",
+        "AE_PINT_SELFBILLING_ARTEFACTS_DIR": "/path/to/pint-ae-selfbilling",
+        "AE_TDD_ARTEFACTS_DIR": "/path/to/pint-ae-tdd",
+        "UBL_21_XSD_DIR": "/path/to/ubl-2.1/xsdrt"
+      },
       "disabled": false,
       "autoApprove": []
     }
@@ -169,11 +164,23 @@ uv sync --all-extras
 
 | الأداة | الوصف |
 |---|---|
-| `generate_invoice_ae` | توليد فاتورة PINT AE بصيغة UBL 2.1 (فوترة أو فوترة ذاتية) من بيانات مُهيكلة عبر `AEUBLSerializer`. يُصدر كل عنصر إلزامي غير مشروط في PINT AE: `cbc:UUID` وَ`cbc:ProfileExecutionID` وَ`cac:ItemPriceExtension` لكل بند، وَ`PartyLegalEntity/CompanyID` (`trade_license_number`، عند تحديده). |
-| `validate_invoice_ae` | التحقق من فاتورة PINT AE بصيغة UBL 2.1 وفق مخطط Schematron الأساسي المشترك CEN EN16931 (القواعد البنيوية والحسابية/الإجمالية فقط — وليس قواعد الولاية القضائية لـPINT AE). تتطلب إضافة `xslt2`. |
-| `generate_tdd_ae` | توليد وثيقة بيانات الضريبة Peppol AE (`pxs:TaxData`) من بيانات مُهيكلة عبر `AETDDSerializer`. ترفض الوثيقة غير المكتملة وتُعيد قائمة بالعناصر الناقصة (معاملة مُبلَّغ عنها واحدة بالضبط، ومعرّفات ومبالغ المستند المُبلَّغ عنه، وفاتورة مصدر مُضمَّنة، ومنطقة زمنية في `issue_time`، وممثّل المُبلِّغ، ونطاق المستلِم `0242`). تبني الوثيقة فقط؛ ويتولى الإرسال نقطة وصول Peppol لديك. |
-| `validate_tdd_ae` | تُعيد دائماً نتيجة صريحة بعدم التوفر — لا تتوفر حالياً أي أداة تحقق مرخَّصة لوثيقة بيانات الضريبة Peppol AE (TDD). |
-| `parse_invoice_ae` | تحليل فاتورة PINT AE بصيغة UBL 2.1 إلى قاموس مُهيكل. يُعيد استخراج `document_uuid` وَ`profile_execution_id` وَ`trade_license_number` من ملف XML الخام، ويُعيد التحقق من النتيجة كنموذج `AEInvoice` — بحيث تُطبَّق قواعد تنسيق TRN ومعدل/فئة الضريبة على المحتوى المُحلَّل أيضاً، لا على الفواتير المُنشأة حديثاً فقط. |
+| `generate_invoice_ae` | توليد فاتورة أو إشعار دائن بصيغة PINT AE (فوترة أو فوترة ذاتية) من بيانات مُهيكلة. ترفض الحقول غير المعروفة والمدخلات التي لا يمكن كتابتها. |
+| `validate_invoice_ae` | التحقق من الفاتورة بالقواعد الرسمية PINT AE 1.0.5: قواعد PINT المشتركة وقواعد الولاية القضائية الإماراتية. |
+| `generate_tdd_ae` | توليد وثيقة بيانات الضريبة Peppol AE (`pxs:TaxData`). ترفض الوثيقة غير المكتملة وتُعيد قائمة بالعناصر الناقصة. تبني الوثيقة فقط، وترسلها نقطة الوصول لديك. |
+| `validate_tdd_ae` | التحقق من وثيقة TDD بمخطط XSD وقواعد Schematron الرسمية. |
+| `parse_invoice_ae` | تحليل فاتورة أو إشعار دائن بصيغة PINT AE إلى قاموس مُهيكل، مع إعادة التحقق منه كنموذج `AEInvoice`. |
+
+أهم قواعد مدخلات الفاتورة:
+
+- الحقلان `document_uuid` و`profile_execution_id` (ثماني خانات) إلزاميان.
+- يحتاج البائع إلى `vat_id` (رقم TRN من 15 رقماً) أو `tin` (10 أرقام). ويكون معرّف مشارك Peppol
+  للطرف الإماراتي افتراضياً رقم TIN، أو أول 10 أرقام من رقم TRN.
+- يحتاج الطرف الإماراتي إلى `line_one` و`city` ورمز الإمارة في `region`. يُقدَّم التسجيل القانوني في
+  `legal_registration_id` و`legal_registration_type` و`legal_registration_authority` (والحقل
+  `trade_license_number` اختصار للنوع `TL`).
+- تحتاج العملة غير الدرهم إلى `exchange_rate` وإلى الإجماليات بالدرهم.
+
+يتحقق النموذج فقط مما لا يمكنه كتابته، أما مطابقة الفاتورة فتحددها القواعد الرسمية.
 
 البحث عن مشاركي شبكة Peppol (إضافة `register_peppol_tools` من المكتبة المشتركة، بمُحوِّل معرِّف
 قائم على رقم TIN — النطاق `0235`، أول 10 أرقام من رقم TRN):
@@ -185,10 +192,6 @@ uv sync --all-extras
 | `resolve_peppol_dns` | تشخيص DNS فقط (SML)، مستقل عن إمكانية الوصول إلى SMP |
 | `peppol_send` | إرسال فاتورة UBL/CII عبر AS4 |
 
-تتطلب الأدوات `generate_invoice_ae`/`validate_invoice_ae`/`parse_invoice_ae` الإضافة
-`mcp-einvoicing-ae[xslt2]` (وتضم `saxonche`) حتى تُحمَّل أداة التحقق الأساسية عبر Schematron؛ في
-غيابها، تُعيد `validate_invoice_ae` نتيجة صريحة بعدم التوفر بدلاً من نجاح صامت.
-
 يُولَّد مرجع الأدوات في [`docs/TOOLS.md`](docs/TOOLS.md) من الخادم أثناء تشغيله:
 
 ```bash
@@ -199,24 +202,19 @@ uv run python scripts/gen_tool_reference.py
 
 ```
 mcp-einvoicing-core
-├── EN16931Invoice / EN16931LineItem    ← AEInvoice, AEInvoiceLine (models/invoice.py)
-├── EN16931UBLSerializer / Parser       ← AEUBLSerializer (wire_formats.py): PINT AE additions
-├── BaseDocumentGenerator               ← AEDocumentGenerator (tools/generation.py)
-├── BaseDocumentValidator               ← AEDocumentValidator (tools/validation.py)
-├── BaseStructuredValidator             ← CEN EN16931 base Schematron (validators/schematron.py)
-├── TaxIdentifier.validate_ae_trn       ← AEParty.vat_id (models/party.py)
-├── EN16931UBLSerializer._get_party_tax_schemes ← AEUBLSerializer: TIN scheme (IBT-032)
+├── EN16931PintInvoice / Party / Line     ← AEInvoice, AEParty, AEInvoiceLine (models/)
+├── EN16931ExtendedUBLSerializer / Parser ← AEUBLSerializer, AEUBLParser (wire_formats.py)
+├── BaseDocumentGenerator / Validator     ← tools/generation.py, tools/validation.py
+├── rules_loader                          ← runs your rule folders (validators/schematron.py)
+├── TaxIdentifier.validate_ae_trn         ← AEParty.vat_id
 └── Peppol plugin (register_peppol_tools) ← participant lookup, AS4 send
 
 Package-local
-└── AETaxDataDocument + AETDDSerializer ← Tax Data Document (models/tdd.py, tdd_wire_format.py)
+└── AETaxDataDocument + AETDDSerializer   ← Tax Data Document (models/tdd.py, tdd_wire_format.py)
 ```
 
-يرث `AEInvoice` من `EN16931Invoice` في المكتبة المشتركة، فتعيد فواتير PINT AE استخدام نموذج EN 16931
-ومُسلسِل UBL ومُحلِّله من المكتبة المشتركة، ولا يبقى في هذه الحزمة سوى الإضافات الإماراتية
-(`cbc:UUID` وَ`cbc:ProfileExecutionID` وَ`cac:ItemPriceExtension` وَ`PartyLegalEntity/CompanyID`).
-أما وثيقة بيانات الضريبة فهي نوع مستند Peppol مستقل بنطاق أسماء خاص، ولذلك لها نموذجها ومُسلسِلها
-الخاصان بدلاً من توسيع فئات الفاتورة.
+لا تضم هذه الحزمة سوى الإضافات الإماراتية. ووثيقة بيانات الضريبة نوع مستند Peppol مستقل بنطاق أسماء
+خاص، ولذلك لها نموذجها ومُسلسِلها الخاصان.
 
 ## الحياد تجاه مقدّمي الخدمة
 

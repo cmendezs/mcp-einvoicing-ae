@@ -1,12 +1,7 @@
 """UAE invoice generation — subclasses BaseDocumentGenerator from mcp-einvoicing-core.
 
-Uses AEUBLSerializer (mcp_einvoicing_ae.wire_formats), which layers the
-AE-specific elements (cbc:ProfileExecutionID, PartyLegalEntity/CompanyID
-schemeAgencyID="TL") on top of core's EN16931UBLSerializer — see that
-module's docstring for the full mapping, including which elements now come
-natively from core v1.25.0 (cbc:UUID, cac:ItemPriceExtension).
-
-core-state-check: [REUSE: EN16931UBLSerializer from core v1.25.0]
+Uses AEUBLSerializer (see ``wire_formats``), built on core's
+EN16931ExtendedUBLSerializer.
 """
 
 from __future__ import annotations
@@ -14,12 +9,22 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from mcp_einvoicing_core import BaseDocumentGenerator, DocumentGenerationError
+from mcp_einvoicing_core.input_check import find_unknown_fields
+from pydantic import BaseModel
 
 from mcp_einvoicing_ae.models.invoice import AEInvoice, AEProfileVariant
 from mcp_einvoicing_ae.models.tdd import AETaxDataDocument
 from mcp_einvoicing_ae.standards.pint_ae import CUSTOMIZATION_IDS, PROFILE_IDS
 from mcp_einvoicing_ae.tdd_wire_format import AETDDSerializer
 from mcp_einvoicing_ae.wire_formats import AEUBLSerializer
+
+
+def _refuse_unknown(model: type[BaseModel], data: dict[str, Any]) -> None:
+    unknown = find_unknown_fields(model, data)
+    if unknown:
+        raise DocumentGenerationError(
+            "Unknown fields, nothing generated: " + ", ".join(str(field) for field in unknown)
+        )
 
 
 class AEDocumentGenerator(BaseDocumentGenerator[AEInvoice]):
@@ -48,22 +53,19 @@ class AEDocumentGenerator(BaseDocumentGenerator[AEInvoice]):
             "PINT AE profile variant: 'billing' (default) or 'selfbilling'",
         ] = "billing",
     ) -> dict[str, object]:
-        """Generate a PINT AE UBL 2.1 e-invoice XML document from structured data.
+        """Generate a PINT AE 1.0.5 UBL 2.1 invoice or credit note from structured data.
 
-        Applies the correct CustomizationID (BT-24) and ProfileID (BT-23) for
-        the selected variant. All unconditionally-mandatory PINT AE elements
-        are emitted: ``cbc:UUID``, ``cbc:ProfileExecutionID``, per-line
-        ``cac:ItemPriceExtension``, and ``PartyLegalEntity/CompanyID``
-        (``AEParty.trade_license_number``, when set).
+        Applies the CustomizationID (BT-24) and ProfileID (BT-23) of the variant.
+        Type codes 381, 81 and 261 give a ``CreditNote``. A field the model does
+        not know is refused, never dropped. Generation does not run the PINT AE
+        rules: call ``validate_invoice_ae`` on the result.
 
-        Returns a dict with:
-        - ``xml``: the generated UBL 2.1 XML string
-        - ``customization_id``: the CustomizationID applied (BT-24)
-        - ``profile_id``: the ProfileID applied (BT-23)
+        Returns a dict with ``xml``, ``customization_id`` and ``profile_id``.
         """
         try:
-            invoice = AEInvoice.model_validate({**invoice_data, "variant": variant})
-            xml_string = self.generate(invoice)
+            data = {**invoice_data, "variant": variant}
+            _refuse_unknown(AEInvoice, data)
+            xml_string = self.generate(AEInvoice.model_validate(data))
         except DocumentGenerationError:
             raise
         except Exception as exc:
@@ -102,6 +104,7 @@ class AEDocumentGenerator(BaseDocumentGenerator[AEInvoice]):
         - ``profile_id``: the ProfileID applied
         """
         try:
+            _refuse_unknown(AETaxDataDocument, tdd_data)
             tdd = AETaxDataDocument.model_validate(tdd_data)
             xml_string = AETDDSerializer().serialize(tdd).decode("utf-8")
         except DocumentGenerationError:

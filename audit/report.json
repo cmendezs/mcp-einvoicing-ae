@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-11-30T14:37:10.313840+00:00",
+  "generated_at": "2026-12-31T17:08:01.139090+00:00",
   "pkg_name": "mcp-einvoicing-ae",
-  "pkg_version": "0.5.0",
-  "core_version": "1.37.0",
+  "pkg_version": "0.6.0",
+  "core_version": "1.44.1",
   "core_version_compatible": true,
   "exit_code": 1,
   "total_blocking": 0,
-  "total_warnings": 12,
+  "total_warnings": 25,
   "checks": [
     {
       "check_id": "CHECK_0",
@@ -47,7 +47,7 @@
       "skipped": false,
       "skip_reason": "",
       "blocking_count": 0,
-      "warning_count": 12,
+      "warning_count": 25,
       "findings": [
         {
           "check_id": "CHECK_1",
@@ -240,6 +240,13 @@
         },
         {
           "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.digital_signature.Any",
+          "message": "Core symbol 'Any' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
+        },
+        {
+          "check_id": "CHECK_1",
           "tag": "[OVERRIDE]",
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.digital_signature.BaseDocumentSigner",
@@ -258,6 +265,13 @@
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.digital_signature.CAdESSignerConfig",
           "message": "Intentionally overridden by mcp-einvoicing-ae."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.digital_signature.PEMSigningMaterial",
+          "message": "Core symbol 'PEMSigningMaterial' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
         },
         {
           "check_id": "CHECK_1",
@@ -310,6 +324,13 @@
         },
         {
           "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.digital_signature.canonicalize_c14n11",
+          "message": "Core symbol 'canonicalize_c14n11' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
+        },
+        {
+          "check_id": "CHECK_1",
           "tag": "[OVERRIDE]",
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.digital_signature.dataclass",
@@ -338,10 +359,24 @@
         },
         {
           "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.digital_signature.load_pem_signing_material",
+          "message": "Core symbol 'load_pem_signing_material' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
+        },
+        {
+          "check_id": "CHECK_1",
           "tag": "[OK]",
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.digital_signature.safe_fromstring",
           "message": "Imported and used."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.digital_signature.sign_data",
+          "message": "Core symbol 'sign_data' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
         },
         {
           "check_id": "CHECK_1",
@@ -429,10 +464,52 @@
         },
         {
           "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931Attachment",
+          "message": "Core symbol 'EN16931Attachment' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[OK]",
+          "severity": "OK",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931ExtendedAddress",
+          "message": "Imported and used."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931ExtendedInvoice",
+          "message": "Core symbol 'EN16931ExtendedInvoice' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[OK]",
+          "severity": "OK",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931ExtendedLineItem",
+          "message": "Imported and used."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[OK]",
+          "severity": "OK",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931ExtendedParty",
+          "message": "Imported and used."
+        },
+        {
+          "check_id": "CHECK_1",
           "tag": "[OK]",
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.en16931.EN16931Invoice",
           "message": "Imported and used."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931ItemClassification",
+          "message": "Core symbol 'EN16931ItemClassification' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
         },
         {
           "check_id": "CHECK_1",
@@ -450,10 +527,31 @@
         },
         {
           "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931PartyIdentifier",
+          "message": "Core symbol 'EN16931PartyIdentifier' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
+        },
+        {
+          "check_id": "CHECK_1",
           "tag": "[OVERRIDE]",
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.en16931.EN16931PaymentMeans",
           "message": "Intentionally overridden by mcp-einvoicing-ae."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[OK]",
+          "severity": "OK",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931PintInvoice",
+          "message": "Imported and used."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.en16931.EN16931SellerContact",
+          "message": "Core symbol 'EN16931SellerContact' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
         },
         {
           "check_id": "CHECK_1",
@@ -489,6 +587,13 @@
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.en16931.model_validator",
           "message": "Intentionally overridden by mcp-einvoicing-ae."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.en16931.time",
+          "message": "Core symbol 'time' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
         },
         {
           "check_id": "CHECK_1",
@@ -531,6 +636,13 @@
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.exceptions.SchematronValidationError",
           "message": "Intentionally overridden by mcp-einvoicing-ae."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.exceptions.UnsafePathError",
+          "message": "Core symbol 'UnsafePathError' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
         },
         {
           "check_id": "CHECK_1",
@@ -692,6 +804,13 @@
           "severity": "OK",
           "symbol": "mcp_einvoicing_core.http_client.parsedate_to_datetime",
           "message": "Intentionally overridden by mcp-einvoicing-ae."
+        },
+        {
+          "check_id": "CHECK_1",
+          "tag": "[MISSING]",
+          "severity": "WARNING",
+          "symbol": "mcp_einvoicing_core.http_client.reject_dot_segments",
+          "message": "Core symbol 'reject_dot_segments' is neither imported by mcp-einvoicing-ae nor marked as an intentional override. Add to _INTENTIONAL_OVERRIDES if this is deliberate."
         },
         {
           "check_id": "CHECK_1",
@@ -1192,7 +1311,7 @@
           "tag": "[OK]",
           "severity": "OK",
           "symbol": "mcp-einvoicing-core",
-          "message": "Installed: 1.37.0 | Declared range: >=1.37.0,<2.0.0 | Compatible: True"
+          "message": "Installed: 1.44.1 | Declared range: >=1.44.1,<2.0.0 | Compatible: True"
         }
       ]
     },
@@ -1218,19 +1337,11 @@
       "check_id": "CHECK_PUBLIC_HYGIENE",
       "name": "No internal (private-repo) references",
       "passed": true,
-      "skipped": false,
-      "skip_reason": "",
+      "skipped": true,
+      "skip_reason": "could not list git-tracked files under /private/tmp/claude-501/s/787205384230/scratchpad/clean/mcp-einvoicing-ae: Command '['git', '-C', '/private/tmp/claude-501/s/787205384230/scratchpad/clean/mcp-einvoicing-ae', 'ls-files']' returned non-zero exit status 128.",
       "blocking_count": 0,
       "warning_count": 0,
-      "findings": [
-        {
-          "check_id": "CHECK_PUBLIC_HYGIENE",
-          "tag": "[OK]",
-          "severity": "OK",
-          "symbol": "(repo-wide)",
-          "message": "No references to the private orchestration repo found."
-        }
-      ]
+      "findings": []
     }
   ]
 }

@@ -1,86 +1,90 @@
-"""Tests for AEDocumentValidator.validate_invoice_ae / validate_tdd_ae.
+"""Validation tool: official rules from the operator's folders."""
 
-v0.2.0 replaced the two bundled PINT AE stylesheets in validate_invoice_ae
-with core's shared CEN EN16931 base Schematron, and validate_tdd_ae now
-always reports "unavailable" (no substitute for the removed peppol_ae_tdd
-Schematron) — see mcp_einvoicing_ae/validators/schematron.py and
-tools/validation.py module docstrings for why.
-"""
+from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
+from conftest import folder, invoice_data, require_pint_rules, require_rules
 
-from mcp_einvoicing_ae.tools import validation as validation_module
-from mcp_einvoicing_ae.tools.validation import (
-    EN16931_BASE_KNOWN_LIMITATIONS_WARNING,
-    EN16931_BASE_ONLY_SCOPE_WARNING,
-    AEDocumentValidator,
-)
+from mcp_einvoicing_ae.tools.generation import AEDocumentGenerator
+from mcp_einvoicing_ae.tools.validation import AEDocumentValidator
+from mcp_einvoicing_ae.validators import schematron
 
 _validator = AEDocumentValidator()
-
-_SPECS_ROOT = Path(__file__).parent.parent / "specs"
-_STANDARD_INVOICE = _SPECS_ROOT / "pint-ae" / "trn-invoice" / "example" / "Standard tax invoice.xml"
-_SELF_BILLING_INVOICE = (
-    _SPECS_ROOT / "pint-ae-self-billing" / "trn-invoice" / "example" / "Self Billing.xml"
-)
-_TDD_SIMPLE = _SPECS_ROOT / "tdd" / "trn-tdd" / "example" / "simple.xml"
-
-pytestmark = pytest.mark.skipif(
-    not _STANDARD_INVOICE.exists(), reason="specs/ not present in this checkout"
-)
+_generator = AEDocumentGenerator()
 
 
-async def test_validate_invoice_ae_billing_runs_en16931_base() -> None:
-    xml = _STANDARD_INVOICE.read_text(encoding="utf-8")
-    result = await _validator.validate_invoice_ae(xml=xml, variant="billing")
-    assert isinstance(result["valid"], bool)
-    assert isinstance(result["errors"], list)
-    assert result["variant"] == "billing"
-    assert result["rulesets_run"] == ["en16931_base"]
-    assert result["scope"] == "en16931-base-only"
-    assert any(EN16931_BASE_ONLY_SCOPE_WARNING == w for w in result["warnings"])
-    assert any(EN16931_BASE_KNOWN_LIMITATIONS_WARNING == w for w in result["warnings"])
+async def _xml(variant: str = "billing") -> str:
+    result = await _generator.generate_invoice_ae(invoice_data=invoice_data(), variant=variant)  # type: ignore[arg-type]
+    return str(result["xml"])
 
 
-async def test_validate_invoice_ae_selfbilling_variant() -> None:
-    xml = _SELF_BILLING_INVOICE.read_text(encoding="utf-8")
-    result = await _validator.validate_invoice_ae(xml=xml, variant="selfbilling")
-    assert result["variant"] == "selfbilling"
-    assert result["rulesets_run"] == ["en16931_base"]
-
-
-async def test_validate_invoice_ae_flags_known_br_co_09_limitation() -> None:
-    """The bundled example's TRNs carry no ISO country prefix — BR-CO-09
-    is expected to fire; this is disclosed, not silently hidden."""
-    xml = _STANDARD_INVOICE.read_text(encoding="utf-8")
-    result = await _validator.validate_invoice_ae(xml=xml, variant="billing")
-    assert any("BR-CO-09" in e for e in result["errors"])
-
-
-async def test_validate_invoice_ae_unavailable_when_base_validator_cannot_load(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("variant", ["billing", "selfbilling"])
+async def test_missing_folder_is_never_a_pass(
+    variant: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def _raise() -> None:
-        raise ImportError("saxonche not installed")
-
-    monkeypatch.setattr(validation_module, "en16931_base_validator", _raise)
-    validator = AEDocumentValidator()
-    xml = _STANDARD_INVOICE.read_text(encoding="utf-8")
-    result = await validator.validate_invoice_ae(xml=xml, variant="billing")
+    monkeypatch.delenv(schematron.BILLING_DIR_ENV, raising=False)
+    monkeypatch.delenv(schematron.SELFBILLING_DIR_ENV, raising=False)
+    result = await _validator.validate_invoice_ae(xml=await _xml(variant))
     assert result["valid"] is False
-    assert any("AE-VALIDATION-UNAVAILABLE" in e for e in result["errors"])
+    assert result["engine"] == "unavailable"
+    assert result["variant"] == variant
+    assert any("AE-VALIDATION-UNAVAILABLE" in e for e in result["errors"])  # type: ignore[union-attr]
 
 
-async def test_validate_tdd_ae_always_unavailable() -> None:
-    xml = _TDD_SIMPLE.read_text(encoding="utf-8")
-    result = await _validator.validate_tdd_ae(xml=xml)
+@pytest.mark.parametrize("xml", ["not xml", "<a/>"])
+async def test_non_invoice_input_is_invalid(xml: str) -> None:
+    result = await _validator.validate_invoice_ae(xml=xml)
     assert result["valid"] is False
-    assert any("TDD-VALIDATION-UNAVAILABLE" in e for e in result["errors"])
+
+
+async def test_tdd_missing_folder_is_never_a_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(schematron.TDD_DIR_ENV, raising=False)
+    result = await _validator.validate_tdd_ae(
+        xml='<TaxData xmlns="urn:peppol:schema:taxdata:1.0"/>'
+    )
+    assert result["valid"] is False
     assert result["engine"] == "unavailable"
 
 
-def test_get_schema_version() -> None:
-    assert "PINT AE" in _validator.get_schema_version()
-    assert "TDD" in _validator.get_schema_version()
+@pytest.mark.parametrize("variant", ["billing", "selfbilling"])
+async def test_generated_invoice_passes_the_official_rules(variant: str) -> None:
+    require_pint_rules()
+    result = await _validator.validate_invoice_ae(xml=await _xml(variant))
+    assert result["errors"] == []
+    assert result["valid"] is True
+
+
+async def test_broken_invoice_is_reported() -> None:
+    require_pint_rules()
+    xml = (await _xml()).replace(">1050.00</cbc:PayableAmount>", ">1.00</cbc:PayableAmount>")
+    result = await _validator.validate_invoice_ae(xml=xml)
+    assert result["valid"] is False
+    assert any(e.startswith("ibr-co-16") for e in result["errors"])  # type: ignore[union-attr]
+
+
+_SAMPLE_ENVS = (schematron.BILLING_DIR_ENV, schematron.SELFBILLING_DIR_ENV)
+
+
+def _samples(env: str) -> list[Path]:
+    return sorted(folder(env).glob("trn-*/example/*.xml"))
+
+
+@pytest.mark.parametrize("env", _SAMPLE_ENVS)
+async def test_official_samples_pass(env: str) -> None:
+    require_rules(env)
+    samples = _samples(env)
+    assert samples
+    for sample in samples:
+        result = await _validator.validate_invoice_ae(xml=sample.read_text(encoding="utf-8"))
+        assert result["valid"] is True, (sample.name, result["errors"])
+
+
+async def test_official_tdd_samples_pass() -> None:
+    require_rules(schematron.TDD_DIR_ENV, schematron.UBL_DIR_ENV)
+    samples = sorted(folder(schematron.TDD_DIR_ENV).glob("trn-tdd/example/*.xml"))
+    assert samples
+    for sample in samples:
+        result = await _validator.validate_tdd_ae(xml=sample.read_text(encoding="utf-8"))
+        assert result["valid"] is True, (sample.name, result["errors"])

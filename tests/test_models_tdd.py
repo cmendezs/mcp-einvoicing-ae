@@ -1,6 +1,6 @@
 """Tests for AETaxDataDocument.
 
-Field values below are drawn from specs/tdd/trn-tdd/example/simple.xml.
+Field values below follow the official TDD "simple" example.
 """
 
 from datetime import date, time

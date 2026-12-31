@@ -1,8 +1,7 @@
 """Smoke tests for the mcp-einvoicing-ae scaffold.
 
 These assert only that the package imports and exposes a server instance.
-Behavioural tests arrive with the first tools, once the specification under
-specs/ unblocks them.
+Behavioural tests live in the other modules.
 
 Version-slot consistency (__version__ vs. pyproject.toml vs. server.json) is
 covered by test_metadata.py, not here, to keep this file free of a hardcoded

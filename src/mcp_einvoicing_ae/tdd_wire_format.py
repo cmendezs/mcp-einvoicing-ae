@@ -5,11 +5,11 @@ Turns an :class:`~mcp_einvoicing_ae.models.tdd.AETaxDataDocument` into a
 
 Element order follows ``TaxDataType`` / ``ReportedTransactionType`` /
 ``ReportedDocumentType`` in ``peppol-tdd-1.0.0.xsd``. Before emitting, the
-serializer enforces the cardinality and content rules of the TDD Schematron
-(ibr-tdd-*) that the Pydantic model leaves optional, so a document that would
-fail them is rejected with an explicit list instead of being emitted. The XSD
-and the Schematron are not executed at runtime: they are OpenPeppol artefacts
-kept under ``specs/`` for tests only (see ``validate_tdd_ae``).
+serializer enforces the cardinality and content rules of the TDD 1.0.5
+Schematron (ibr-tdd-*) that the Pydantic model leaves optional, so a document
+that would fail them is rejected with an explicit list instead of being
+emitted. The official XSD and Schematron run in ``validate_tdd_ae``, from the
+operator's folder.
 
 core-state-check: [NO-CORE-MATCH: the TDD is a distinct Peppol document type;
 core's EN16931UBLSerializer covers Invoice/CreditNote only]
@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from lxml import etree
 from mcp_einvoicing_core import DocumentGenerationError
+from mcp_einvoicing_core.xml_utils import safe_fromstring
 
 from mcp_einvoicing_ae.models.tdd import (
     TDD_NAMESPACE,
@@ -70,17 +71,52 @@ def _amount(value: Decimal) -> str:
     return format(value, "f")
 
 
-def _reported_document_problems(doc: TDDReportedDocument) -> list[str]:
-    checks = {
+_OUT_OF_SCOPE = frozenset({"480", "81"})
+
+
+def _is_export(source_xml: str | None) -> bool:
+    """Whether the source invoice's transaction type flags an export (position 8)."""
+    if not source_xml:
+        return False
+    try:
+        root = safe_fromstring(source_xml.encode("utf-8"))
+    except (etree.XMLSyntaxError, ValueError):
+        return False
+    flags = (root.findtext(_q(_CBC, "ProfileExecutionID")) or "").strip()
+    return len(flags) == 8 and flags.endswith("1")
+
+
+def _reported_document_problems(doc: TDDReportedDocument, export: bool) -> list[str]:
+    checks: dict[str, object] = {
         "document_id (ibr-tdd-26)": doc.document_id,
         "uuid (ibr-tdd-27)": doc.uuid,
         "currency_code (ibr-tdd-30)": doc.currency_code,
-        "supplier_trn (ibr-tdd-44)": doc.supplier_trn,
-        "customer_trn": doc.customer_trn,
+        "supplier_name (ibr-tdd-58)": doc.supplier_name,
         "tax_amount (ibr-tdd-35)": doc.tax_amount,
         "tax_exclusive_amount (ibr-tdd-52)": doc.tax_exclusive_amount,
     }
-    return [f"reported_document.{name} is required" for name, v in checks.items() if v is None]
+    if doc.document_type_code not in _OUT_OF_SCOPE:
+        checks["supplier_trn or supplier_tin (ibr-tdd-42)"] = doc.supplier_trn or doc.supplier_tin
+    if not export:
+        checks["customer_name (ibr-tdd-60)"] = doc.customer_name
+    elif doc.customer_trn:
+        checks["customer_name (ibr-tdd-60)"] = doc.customer_name
+    out = [f"reported_document.{name} is required" for name, v in checks.items() if not v]
+    # Zero amounts are valid.
+    out = [m for m in out if not _zero_amount(doc, m)]
+    if (doc.tax_currency_code is None) != (doc.tax_amount_in_tax_currency is None):
+        out.append(
+            "reported_document.tax_currency_code and tax_amount_in_tax_currency go together "
+            "(ibr-tdd-34)"
+        )
+    return out
+
+
+def _zero_amount(doc: TDDReportedDocument, message: str) -> bool:
+    return any(
+        message.startswith(f"reported_document.{name} ") and getattr(doc, name) == 0
+        for name in ("tax_amount", "tax_exclusive_amount")
+    )
 
 
 def _problems(tdd: AETaxDataDocument) -> list[str]:
@@ -96,7 +132,9 @@ def _problems(tdd: AETaxDataDocument) -> list[str]:
         else:
             out += [
                 f"reported_transactions[{i}].{m}"
-                for m in _reported_document_problems(tx.reported_document)
+                for m in _reported_document_problems(
+                    tx.reported_document, _is_export(tx.source_document_xml)
+                )
             ]
         if not tx.source_document_xml:
             out.append(f"reported_transactions[{i}]: source_document_xml is required (ibr-tdd-23)")
@@ -109,13 +147,17 @@ def _party(parent: etree._Element, local: str, party: TDDParty) -> None:
     ep.set("schemeID", party.endpoint_scheme)
 
 
-def _tax_party(parent: etree._Element, local: str, trn: str, scheme: str) -> None:
+def _tax_party(
+    parent: etree._Element, local: str, name: str, registrations: list[tuple[str, str]]
+) -> None:
     holder = _add(parent, _CAC, local)
     party = _add(holder, _CAC, "Party")
-    pts = _add(party, _CAC, "PartyTaxScheme")
-    _add(pts, _CBC, "CompanyID", trn)
-    ts = _add(pts, _CAC, "TaxScheme")
-    _add(ts, _CBC, "ID", scheme)
+    for company_id, scheme in registrations:
+        pts = _add(party, _CAC, "PartyTaxScheme")
+        _add(pts, _CBC, "CompanyID", company_id)
+        ts = _add(pts, _CAC, "TaxScheme")
+        _add(ts, _CBC, "ID", scheme)
+    _add(_add(party, _CAC, "PartyLegalEntity"), _CBC, "RegistrationName", name)
 
 
 def _reported_document(parent: etree._Element, doc: TDDReportedDocument) -> None:
@@ -128,16 +170,34 @@ def _reported_document(parent: etree._Element, doc: TDDReportedDocument) -> None
     _add(node, _CBC, "IssueTime", _format_time(doc.issue_time, require_tz=False))
     _add(node, TDD_NAMESPACE, "DocumentTypeCode", doc.document_type_code)
     _add(node, _CBC, "DocumentCurrencyCode", doc.currency_code)
-    assert doc.supplier_trn is not None and doc.customer_trn is not None  # noqa: S101
+    if doc.tax_currency_code:
+        _add(node, _CBC, "TaxCurrencyCode", doc.tax_currency_code)
+    supplier = []
+    if doc.supplier_trn:
+        supplier.append((doc.supplier_trn, doc.supplier_tax_scheme))
+    if doc.supplier_tin:
+        supplier.append((doc.supplier_tin, "TIN"))
+    assert doc.supplier_name is not None  # noqa: S101 - checked in _problems
     assert doc.tax_amount is not None and doc.tax_exclusive_amount is not None  # noqa: S101
-    _tax_party(node, "AccountingSupplierParty", doc.supplier_trn, doc.supplier_tax_scheme)
-    _tax_party(node, "AccountingCustomerParty", doc.customer_trn, doc.customer_tax_scheme)
-    tt = _add(node, _CAC, "TaxTotal")
-    _add(tt, _CBC, "TaxAmount", _amount(doc.tax_amount)).set("currencyID", doc.currency_code or "")
+    _tax_party(node, "AccountingSupplierParty", doc.supplier_name, supplier)
+    if doc.customer_name:
+        customer = []
+        if doc.customer_trn:
+            customer.append((doc.customer_trn, doc.customer_tax_scheme))
+        _tax_party(node, "AccountingCustomerParty", doc.customer_name, customer)
+    currency = doc.currency_code or ""
+    _tax_total(node, doc.tax_amount, currency)
+    if doc.tax_currency_code and doc.tax_amount_in_tax_currency is not None:
+        _tax_total(node, doc.tax_amount_in_tax_currency, doc.tax_currency_code)
     mt = _add(node, TDD_NAMESPACE, "MonetaryTotal")
     _add(mt, _CBC, "TaxExclusiveAmount", _amount(doc.tax_exclusive_amount)).set(
-        "currencyID", doc.currency_code or ""
+        "currencyID", currency
     )
+
+
+def _tax_total(parent: etree._Element, amount: Decimal, currency: str) -> None:
+    total = _add(parent, _CAC, "TaxTotal")
+    _add(total, _CBC, "TaxAmount", _amount(amount)).set("currencyID", currency)
 
 
 def _transaction(parent: etree._Element, tx: TDDReportedTransaction) -> None:
@@ -148,11 +208,8 @@ def _transaction(parent: etree._Element, tx: TDDReportedTransaction) -> None:
         _reported_document(node, tx.reported_document)
     if tx.source_document_xml:
         try:
-            source = etree.fromstring(
-                tx.source_document_xml.encode("utf-8"),
-                parser=etree.XMLParser(resolve_entities=False, no_network=True),
-            )
-        except etree.XMLSyntaxError as exc:
+            source = safe_fromstring(tx.source_document_xml.encode("utf-8"))
+        except (etree.XMLSyntaxError, ValueError) as exc:
             raise DocumentGenerationError(
                 f"source_document_xml is not well-formed XML: {exc}"
             ) from exc

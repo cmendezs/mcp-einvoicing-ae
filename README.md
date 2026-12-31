@@ -18,61 +18,28 @@ that exposes tools for United Arab Emirates electronic invoicing. It is part of 
 [`mcp-einvoicing-core`](https://github.com/cmendezs/mcp-einvoicing-core), which provides the
 shared validation engine, EN 16931 abstractions, and Peppol network utilities.
 
-Generated PINT AE invoices are structurally conformant: `cbc:UUID`, `cbc:ProfileExecutionID`,
-per-line `cac:ItemPriceExtension`, and `trade_license_number` are all emitted, and round-trip
-back through `parse_invoice_ae`. The 5.00% standard VAT rate is enforced by a model validator,
-and a Peppol participant-lookup tool is exposed. `validate_invoice_ae` checks core's shared CEN
-EN16931 base Schematron only, not the PINT AE jurisdiction overlay; `validate_tdd_ae` currently
-reports "unavailable" — see [Supported standards](#supported-standards) and
-[Available tools](#available-tools) below.
-
-The UAE Peppol Authority's PINT AE (billing) specialization is at **Status: Final**, version
-1.0.4 (2026-06-02); the Peppol AE Tax Data Document (TDD) is at Status: Final, version 1.0.4
-(2026-07-23). Full citations: [`specs/README.md`](specs/README.md).
+It builds PINT AE invoices and credit notes and Peppol AE Tax Data Documents, parses invoices
+back into the same model, and validates both with the official rules. Those rule files are not
+shipped with the package: you download them once and name their folders (see
+[Configuration](#configuration)). The package targets PINT AE and TDD version 1.0.5.
 
 ## Supported standards
 
-- **PINT AE (billing)** — UBL 2.1, `CustomizationID: urn:peppol:pint:billing-1@ae-1`,
-  `ProfileID: urn:peppol:bis:billing`. Version 1.0.4 (2026-06-02).
-- **PINT AE (self-billing)** — `CustomizationID: urn:peppol:pint:selfbilling-1@ae-1`,
-  `ProfileID: urn:peppol:bis:selfbilling`.
-- **Peppol AE TDD** (Tax Data Document) — the 5th-corner reporting document sent to the FTA; its
-  own XML namespace (`urn:peppol:schema:taxdata:1.0`), not a UBL invoice. Version 1.0.4
-  (2026-07-23).
+- **PINT AE (billing)**: UBL 2.1, `CustomizationID: urn:peppol:pint:billing-1@ae-1`,
+  `ProfileID: urn:peppol:bis:billing`. Version 1.0.5.
+- **PINT AE (self-billing)**: `CustomizationID: urn:peppol:pint:selfbilling-1@ae-1`,
+  `ProfileID: urn:peppol:bis:selfbilling`. Version 1.0.5.
+- **Peppol AE TDD** (Tax Data Document): the 5th-corner reporting document sent to the FTA, with
+  its own XML namespace (`urn:peppol:schema:taxdata:1.0`). Version 1.0.5.
 
 The UAE programme is a decentralized Peppol **5-corner** model routed through Accredited Service
-Providers, adding a tax-authority reporting leg (the TDD above) beyond the 4-corner exchange used
-elsewhere in this family. The invoice-tree pathway is confirmed `EN16931Invoice` (PINT AE is a
-UBL 2.1 CIUS of EN 16931-1:2017) — no JSON binding was found in the supplied specifications.
+Providers, adding a tax-authority reporting leg (the TDD) to the usual 4-corner exchange. Per the
+TDD BIS, the TDD travels over the same Peppol network as the invoice, enveloped in an SBDH whose
+Sender and Receiver match its reporting and receiving party endpoints. This server builds the
+document; your Peppol access point transmits it.
 
-`AEInvoice` serializes via `mcp_einvoicing_ae.wire_formats.AEUBLSerializer`, which layers the
-AE-specific elements (`cbc:ProfileExecutionID`, `PartyLegalEntity/CompanyID` with
-`schemeAgencyID="TL"` for `trade_license_number`) on top of core's `EN16931UBLSerializer` — the
-latter now emits `cbc:UUID` (from `document_uuid`) and per-line `cac:ItemPriceExtension` natively
-(`mcp-einvoicing-core` v1.25.0), since `profile`/`business_process` already hold the real Peppol
-URNs. `AEParty.vat_id` carries the 15-digit TRN, format-validated via
-`TaxIdentifier.validate_ae_trn()` (core v1.22.0); the Peppol participant ID (TIN) is auto-derived
-as its first 10 digits. A party that is not VAT-registered supplies `AEParty.tin` (10 digits)
-instead, emitted as a second `cac:PartyTaxScheme` with `TaxScheme/ID` `TIN` (IBT-032); one of the
-two identifiers is required (rule `ibr-177-ae`, Guidelines V2.1 Appendix 6). `AETaxDataDocument` models the TDD's mandatory fields and `generate_tdd_ae`
-serializes it to `pxs:TaxData` XML; it is not a UBL invoice and is not built on `AEInvoice`. `parse_invoice_ae` re-extracts the AE-specific elements
-from the raw XML and re-validates the result as `AEInvoice`, so parsing re-applies the same TRN
-and tax-rate checks a fresh construction gets — see [Available tools](#available-tools) for
-what's covered and what isn't. Per the TDD BIS, the TDD travels over the same Peppol network as the invoice
-(service provider C2 or C3 to the tax authority's service provider C5), enveloped in an SBDH
-whose Sender and Receiver match the TDD's reporting and receiving party endpoints; submitting it
-is an access-point function, so this server builds the document and leaves the transmission to your
-Peppol access point. Full detail:
-[`specs/README.md`](specs/README.md).
-
-**Validation scope, as of v0.2.0:** `validate_invoice_ae` checks the CEN EN16931 base Schematron
-only (structural + arithmetic/totals rules, shared with `mcp-einvoicing-be`/`mcp-ksef-pl`) — not
-the PINT AE jurisdiction overlay (`ibr-*-ae` rules). `BR-CO-09` (VAT identifier must carry an ISO
-3166-1 alpha-2 prefix) is expected to fire on every genuine AE invoice, since UAE TRNs carry no
-country prefix; this is disclosed in every result, not a defect in your data. `validate_tdd_ae`
-currently has no validation available at all. v0.1.0 bundled five self-compiled files derived
-from OpenPeppol's PINT AE and TDD Schematron/XSD sources with no confirmed redistribution
-rights — removed in v0.2.0. See [`CHANGELOG.md`](CHANGELOG.md).
+A generated invoice is checked only when you run `validate_invoice_ae` on it. Sources and
+versions: [`specs/README.md`](specs/README.md).
 
 ## Installation
 
@@ -108,11 +75,17 @@ uv sync --all-extras
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
+| `AE_PINT_BILLING_ARTEFACTS_DIR` | To validate billing invoices | none | The unzipped PINT AE billing resources (holds `trn-invoice/schematron/` and `trn-creditnote/schematron/`) |
+| `AE_PINT_SELFBILLING_ARTEFACTS_DIR` | To validate self-billed invoices | none | The unzipped PINT AE self-billing resources, same layout |
+| `AE_TDD_ARTEFACTS_DIR` | To validate a TDD | none | The unzipped TDD resources (holds `trn-tdd/schematron/` and `common/`) |
+| `UBL_21_XSD_DIR` | To validate a TDD | none | The OASIS UBL 2.1 `xsdrt` folder (holds `common/`) |
 | `LOG_LEVEL` | No | `INFO` | Logging level: `DEBUG`, `INFO`, `WARNING`, or `ERROR` |
 
-Country-specific variables (transport endpoints, credentials, environment switches) are added
-once the specification documents them. See [`.env.example`](.env.example). This server needs no
-credentials to run today.
+Download the PINT AE and TDD resource archives from
+[OpenPeppol](https://docs.peppol.eu/poac/ae/) and unzip each into its own folder. They carry no
+redistribution licence, so this package does not include them. Running them needs the `xslt2`
+extra (`saxonche`). A missing folder, file or extra gives `valid: false` with
+`engine: "unavailable"`. This server needs no credentials. See [`.env.example`](.env.example).
 
 ## Claude Desktop integration
 
@@ -123,7 +96,13 @@ To use this server with Claude, add this configuration to your `claude_desktop_c
   "mcpServers": {
     "einvoicing-ae": {
       "command": "uvx",
-      "args": ["mcp-einvoicing-ae"]
+      "args": ["mcp-einvoicing-ae[xslt2]"],
+      "env": {
+        "AE_PINT_BILLING_ARTEFACTS_DIR": "/path/to/pint-ae-billing",
+        "AE_PINT_SELFBILLING_ARTEFACTS_DIR": "/path/to/pint-ae-selfbilling",
+        "AE_TDD_ARTEFACTS_DIR": "/path/to/pint-ae-tdd",
+        "UBL_21_XSD_DIR": "/path/to/ubl-2.1/xsdrt"
+      }
     }
   }
 }
@@ -140,7 +119,13 @@ Cursor supports MCP servers via stdio. Add the configuration in:
   "mcpServers": {
     "einvoicing-ae": {
       "command": "uvx",
-      "args": ["mcp-einvoicing-ae"]
+      "args": ["mcp-einvoicing-ae[xslt2]"],
+      "env": {
+        "AE_PINT_BILLING_ARTEFACTS_DIR": "/path/to/pint-ae-billing",
+        "AE_PINT_SELFBILLING_ARTEFACTS_DIR": "/path/to/pint-ae-selfbilling",
+        "AE_TDD_ARTEFACTS_DIR": "/path/to/pint-ae-tdd",
+        "UBL_21_XSD_DIR": "/path/to/ubl-2.1/xsdrt"
+      }
     }
   }
 }
@@ -159,7 +144,13 @@ Kiro supports MCP servers via its dedicated configuration file. Two levels are a
   "mcpServers": {
     "einvoicing-ae": {
       "command": "uvx",
-      "args": ["mcp-einvoicing-ae"],
+      "args": ["mcp-einvoicing-ae[xslt2]"],
+      "env": {
+        "AE_PINT_BILLING_ARTEFACTS_DIR": "/path/to/pint-ae-billing",
+        "AE_PINT_SELFBILLING_ARTEFACTS_DIR": "/path/to/pint-ae-selfbilling",
+        "AE_TDD_ARTEFACTS_DIR": "/path/to/pint-ae-tdd",
+        "UBL_21_XSD_DIR": "/path/to/ubl-2.1/xsdrt"
+      },
       "disabled": false,
       "autoApprove": []
     }
@@ -173,11 +164,24 @@ The file is automatically reloaded on save. You can also open the config via the
 
 | Tool | Description |
 |---|---|
-| `generate_invoice_ae` | Generate a PINT AE UBL 2.1 invoice XML (billing or self-billing) from structured data via `AEUBLSerializer`. Emits every unconditionally-mandatory PINT AE element: `cbc:UUID`, `cbc:ProfileExecutionID`, per-line `cac:ItemPriceExtension`, and `PartyLegalEntity/CompanyID` (`trade_license_number`, when set). |
-| `validate_invoice_ae` | Validate a PINT AE UBL 2.1 invoice against core's shared CEN EN16931 base Schematron (structural + arithmetic/totals rules only — not the PINT AE jurisdiction overlay). Requires the `xslt2` extra. |
-| `generate_tdd_ae` | Generate a Peppol AE Tax Data Document (`pxs:TaxData`) from structured data via `AETDDSerializer`. Rejects an incomplete document with the list of missing items (exactly one reported transaction, reported-document identifiers and amounts, an embedded source invoice, a timezone on `issue_time`, a reporters representative, receiver scheme `0242`). Builds only; transmission is done by your Peppol access point. |
-| `validate_tdd_ae` | Always returns an explicit "unavailable" result — no licensed validation artifact is currently available for the Peppol AE Tax Data Document (TDD). |
-| `parse_invoice_ae` | Parse a PINT AE UBL 2.1 invoice XML into a structured dict. Re-extracts `document_uuid`, `profile_execution_id`, and `trade_license_number` from the raw XML and re-validates the result as `AEInvoice` — TRN format and tax-rate/category checks are re-applied to parsed content, not just fresh constructions. |
+| `generate_invoice_ae` | Generate a PINT AE invoice or credit note (billing or self-billing) from structured data. Refuses unknown fields and input it cannot write. |
+| `validate_invoice_ae` | Validate an invoice with the official PINT AE 1.0.5 rules: the shared PINT rules and the AE jurisdiction rules. |
+| `generate_tdd_ae` | Generate a Peppol AE Tax Data Document (`pxs:TaxData`). Rejects an incomplete document with the list of missing items. Builds only; your access point transmits it. |
+| `validate_tdd_ae` | Validate a TDD with the official XSD and Schematron. |
+| `parse_invoice_ae` | Parse a PINT AE invoice or credit note into a structured dict, re-validated as `AEInvoice`. |
+
+Main invoice input rules:
+
+- `document_uuid` and the eight-flag `profile_execution_id` are required.
+- The seller needs `vat_id` (15-digit TRN) or `tin` (10 digits). A UAE party's Peppol
+  participant ID defaults to its TIN, or the first 10 digits of its TRN.
+- UAE parties need `line_one`, `city` and the emirate code in `region`. Give the legal
+  registration as `legal_registration_id`, `legal_registration_type` and
+  `legal_registration_authority` (`trade_license_number` is a shortcut for type `TL`).
+- A currency other than AED needs `exchange_rate`, and the AED totals.
+
+The model checks only what it cannot write; the official rules decide whether the invoice
+conforms.
 
 Peppol participant lookup (core's `register_peppol_tools` plugin, TIN-based id adapter — scheme
 `0235`, first 10 digits of the TRN):
@@ -189,10 +193,6 @@ Peppol participant lookup (core's `register_peppol_tools` plugin, TIN-based id a
 | `resolve_peppol_dns` | DNS-only (SML) diagnostic, independent of SMP reachability |
 | `peppol_send` | Transmit a UBL/CII invoice via AS4 |
 
-`generate_invoice_ae`/`validate_invoice_ae`/`parse_invoice_ae` require `mcp-einvoicing-ae[xslt2]`
-(bundles `saxonche`) for the base Schematron validator to load; without it, `validate_invoice_ae`
-returns an explicit "unavailable" result rather than a silent pass.
-
 The tool reference in [`docs/TOOLS.md`](docs/TOOLS.md) is generated from the running server:
 
 ```bash
@@ -203,24 +203,19 @@ uv run python scripts/gen_tool_reference.py
 
 ```
 mcp-einvoicing-core
-├── EN16931Invoice / EN16931LineItem    ← AEInvoice, AEInvoiceLine (models/invoice.py)
-├── EN16931UBLSerializer / Parser       ← AEUBLSerializer (wire_formats.py): PINT AE additions
-├── BaseDocumentGenerator               ← AEDocumentGenerator (tools/generation.py)
-├── BaseDocumentValidator               ← AEDocumentValidator (tools/validation.py)
-├── BaseStructuredValidator             ← CEN EN16931 base Schematron (validators/schematron.py)
-├── TaxIdentifier.validate_ae_trn       ← AEParty.vat_id (models/party.py)
-├── EN16931UBLSerializer._get_party_tax_schemes ← AEUBLSerializer: TIN scheme (IBT-032)
+├── EN16931PintInvoice / Party / Line     ← AEInvoice, AEParty, AEInvoiceLine (models/)
+├── EN16931ExtendedUBLSerializer / Parser ← AEUBLSerializer, AEUBLParser (wire_formats.py)
+├── BaseDocumentGenerator / Validator     ← tools/generation.py, tools/validation.py
+├── rules_loader                          ← runs your rule folders (validators/schematron.py)
+├── TaxIdentifier.validate_ae_trn         ← AEParty.vat_id
 └── Peppol plugin (register_peppol_tools) ← participant lookup, AS4 send
 
 Package-local
-└── AETaxDataDocument + AETDDSerializer ← Tax Data Document (models/tdd.py, tdd_wire_format.py)
+└── AETaxDataDocument + AETDDSerializer   ← Tax Data Document (models/tdd.py, tdd_wire_format.py)
 ```
 
-`AEInvoice` subclasses core's `EN16931Invoice`, so PINT AE invoices reuse core's EN 16931 model,
-UBL serializer and parser, and only the UAE additions (`cbc:UUID`, `cbc:ProfileExecutionID`,
-`cac:ItemPriceExtension`, `PartyLegalEntity/CompanyID`) live in this package. The Tax Data
-Document is a separate Peppol document type with its own namespace, so it has its own model and
-serializer instead of extending the invoice classes.
+Only the UAE additions live in this package. The Tax Data Document is a separate Peppol document
+type with its own namespace, so it has its own model and serializer.
 
 ## Vendor neutrality
 

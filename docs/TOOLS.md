@@ -40,18 +40,14 @@ Requires EINVOICING_PEPPOL_CODELIST_DIR (see `list_participant_id_schemes`).
 
 ## `generate_invoice_ae`
 
-Generate a PINT AE UBL 2.1 e-invoice XML document from structured data.
+Generate a PINT AE 1.0.5 UBL 2.1 invoice or credit note from structured data.
 
-Applies the correct CustomizationID (BT-24) and ProfileID (BT-23) for
-the selected variant. All unconditionally-mandatory PINT AE elements
-are emitted: ``cbc:UUID``, ``cbc:ProfileExecutionID``, per-line
-``cac:ItemPriceExtension``, and ``PartyLegalEntity/CompanyID``
-(``AEParty.trade_license_number``, when set).
+Applies the CustomizationID (BT-24) and ProfileID (BT-23) of the variant.
+Type codes 381, 81 and 261 give a ``CreditNote``. A field the model does
+not know is refused, never dropped. Generation does not run the PINT AE
+rules: call ``validate_invoice_ae`` on the result.
 
-Returns a dict with:
-- ``xml``: the generated UBL 2.1 XML string
-- ``customization_id``: the CustomizationID applied (BT-24)
-- ``profile_id``: the ProfileID applied (BT-23)
+Returns a dict with ``xml``, ``customization_id`` and ``profile_id``.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -135,17 +131,14 @@ Requires EINVOICING_PEPPOL_CODELIST_DIR (see `list_participant_id_schemes`).
 
 ## `parse_invoice_ae`
 
-Parse a PINT AE UBL 2.1 XML invoice into a structured dict.
+Parse a PINT AE UBL 2.1 invoice or credit note into a structured dict.
 
-Accepts a PINT AE billing or self-billing UBL 2.1 document (Invoice or
-CreditNote root), extracts the EN 16931 core field set plus the AE
-extensions (document_uuid, profile_execution_id, trade_license_number),
-and re-validates the merged result as an AEInvoice — so TRN format and
-tax-rate/category consistency are re-checked on parsed content, not just
-on freshly constructed invoices.
+Reads the fields this package models and re-checks them as an ``AEInvoice``.
+Elements outside that set are not returned; use ``validate_invoice_ae`` for
+conformance.
 
-Returns ``{"success": true, "invoice": {...}}`` on success, or
-``{"success": false, "error": "..."}`` on parse or validation failure.
+Returns ``{"success": true, "invoice": {...}}`` or
+``{"success": false, "error": "..."}``.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -230,36 +223,25 @@ registered in the SML independently of SMP reachability.
 
 ## `validate_invoice_ae`
 
-Validate a PINT AE UBL 2.1 invoice against the CEN EN16931 base Schematron.
+Validate a PINT AE invoice against the official PINT AE 1.0.5 rules.
 
-Checks the CEN EN16931 base rules (structural + arithmetic/totals,
-~50 BR-* rules) via core's bundled, licensing-clean Schematron. Does
-NOT check the PINT-AE jurisdiction overlay (ibr-*-ae rules) — the
-result's metadata.scope is "en16931-base-only", and
-EN16931_BASE_ONLY_SCOPE_WARNING is always included. BR-CO-09 is
-expected to fire on every genuine AE invoice (see
-EN16931_BASE_KNOWN_LIMITATIONS_WARNING, always included) since UAE
-TRNs carry no ISO country prefix. This is not a full PINT AE
-conformance check; a document that passes may still be rejected by a
-real Peppol Access Point (no confirmed OpenPeppol redistribution
-rights for the overlay rules).
-Returns a structured result with per-rule error and warning messages.
-The ``variant`` parameter is accepted for interface stability with
-v0.1.0 but does not change which rules run — the CEN base rules are
-identical for both billing and self-billing profiles.
+Runs the shared PINT rules and the AE jurisdiction rules from the folder
+named by ``AE_PINT_BILLING_ARTEFACTS_DIR`` or
+``AE_PINT_SELFBILLING_ARTEFACTS_DIR``. When a rule set cannot run, the
+result is ``valid: false`` with ``engine: "unavailable"``.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `xml` | string | yes |  | Raw PINT AE UBL 2.1 XML invoice content |
-| `variant` | string | no | `'billing'` | PINT AE profile variant: 'billing' (default) or 'selfbilling' |
+| `xml` | string | yes |  | Raw PINT AE UBL 2.1 XML invoice or credit note |
+| `variant` | string | null | no | `None` | PINT AE profile: 'billing' or 'selfbilling'. Read from CustomizationID when omitted. |
 
 ## `validate_tdd_ae`
 
-Validate a Peppol AE Tax Data Document (TDD).
+Validate a Peppol AE Tax Data Document against its XSD and Schematron.
 
-Always returns an explicit "unavailable" result — see module
-docstring and _TDD_VALIDATION_UNAVAILABLE for why no TDD validation
-is currently available.
+Needs ``AE_TDD_ARTEFACTS_DIR`` and ``UBL_21_XSD_DIR``. When a rule set
+cannot run, the result is ``valid: false`` with
+``engine: "unavailable"``.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

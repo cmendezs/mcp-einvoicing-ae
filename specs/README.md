@@ -9,73 +9,27 @@ Normative sources are never web-fetched for this package (per project convention
 each document yourself and drop it in this directory. What gets committed versus excluded
 follows this package's specs commit policy.
 
-> **Gate specific to the UAE — resolved 2026-08-26.** The last local verification (2026-06-29)
-> found PINT AE absent from the published OpenPeppol jurisdiction PINT list.
-> The documents below resolve that gate:
-> - PINT AE (billing): **"Status: Final"**, v1.0.4, released 2026-06-02
->   (`pint-ae/common/docs/pint-ae-billing-release-notes.pdf`).
-> - PINT AE TDD (the 5th-corner tax-authority reporting document): **"Status: Final"**, v1.0.4,
->   released 2026-07-23 — a Schematron/validation-logic correction release (`ibr-tdd-17` now
->   independently enforces both the Receiver Endpoint Scheme identifier's presence and the SPIS
->   value `0242`). Bumped 2026-09-07 per the `regulatory-update` watch (closes
->   `mcp-einvoicing-ae#1`); `[Unverified against a locally-held primary source]` — the bundled
->   `tdd/common/docs/tdd-release-notes.pdf` still documents v1.0.3 only, and this package does not
->   execute the TDD Schematron at all (`validate_tdd_ae` reports `engine="unavailable"`), so no
->   runtime behavior is affected either way.
-> - The FTA's own guideline (dated 01 June 2026) states directly: *"These requirements are set
->   out in detail within Peppol's PINT-AE billing specifications, which are **published** on
->   its website."* (`guidelines/UAE-Electronic-Invoicing-Guidelines_V-1.1-01June2026.pdf`; the same
->   text is carried forward in V2.1).
->
-> **Caveat, not fully closed:** the "Final"/"Published" labels above are the UAE Peppol
-> Authority's own release-status terminology for its specialization documents, not an
-> independently observed OpenPeppol jurisdiction-registry page. Treat this as strong evidence
-> the gate is resolved, not certainty that it matches OpenPeppol's own governance-lifecycle
-> vocabulary term-for-term.
+The PINT AE and Peppol AE TDD files are **not** kept here. They are OpenPeppol material with no
+redistribution grant, so neither the repository nor the published package carries them. Download
+the version 1.0.5 resource archives from https://docs.peppol.eu/poac/ae/, unzip each one outside
+the repository, and name the folders in `AE_PINT_BILLING_ARTEFACTS_DIR`,
+`AE_PINT_SELFBILLING_ARTEFACTS_DIR` and `AE_TDD_ARTEFACTS_DIR`. The tests read the same
+variables and skip without them.
 
 ## Directory layout
 
-One subdirectory per standard/system, since more than one has accumulated:
-
-- `legal/` — primary UAE legislation and regulatory decisions (Federal Decree-Law, VAT
-  Decree-Law, Ministerial Decisions/Resolutions, Cabinet Decision on penalties).
-- `guidelines/` — FTA operational guidance: the main Electronic Invoicing Guidelines, the
-  mandatory-fields specification, and Accredited Service Provider selection considerations.
-- `pint-ae/` — PINT AE billing specification (UBL 2.1 Invoice + CreditNote): schematron, XSLT,
-  codelists, ~26 example documents, and the BIS/release-notes/compliance docs under
-  `common/docs/`.
-- `pint-ae-self-billing/` — the PINT AE self-billing variant, same structure as `pint-ae/`.
-- `tdd/` — the Peppol AE Tax Data Document (the 5th-corner reporting document sent to the FTA):
-  XSD (`common/peppol-tdd-1.0.0.xsd`), schematron, codelists, examples, and `common/docs/`.
-- `shared/ubl-2.1/common/` — the public OASIS UBL 2.1 base schemas (`UBL-CommonBasicComponents`,
-  `UBL-CommonAggregateComponents`, `UBL-CommonExtensionComponents`, `UBL-UnqualifiedDataTypes`/
-  `QualifiedDataTypes`, `CCTS_CCT_SchemaModule`, `CoreComponentParameters`, and the signature/XAdES
-  schemas they transitively `xsd:import`). Copied verbatim (2026-08-29) from
-  `mcp-invoicenow-sg/specs/shared/ubl-2.1/common/`, which vendors the identical public OASIS
-  `os-UBL-2.1/xsdrt/common/` release that `peppol-tdd-1.0.0.xsd`'s own `schemaLocation` attributes
-  point at (verified: same namespace URIs, same OASIS release path). Not a fresh fetch — these
-  are the exact bytes SG already vendored and uses to compile its own UBL 2.1 documents; AE's
-  `.xsd` files still declare their `schemaLocation` as the absolute `docs.oasis-open.org` URL
-  (unchanged), so a local XSD compiler needs to resolve those imports against this directory (by
-  filename, via a custom resolver, or a working-directory copy) rather than fetching over the
-  network. See "Pending specs" below — no AE code currently compiles or consumes these files.
-
-**2026-08-27 (Phase D):** five compiled `.xslt` stylesheets and the TDD XSD were copied from here
-into `src/mcp_einvoicing_ae/rules/` for wheel bundling, mirroring `mcp-einvoicing-de`'s `rules/`
-pattern (`specs/` itself is dev-reference-only, never published). Only one copy per profile is bundled:
-`pint-ae/trn-invoice/schematron/PINT-jurisdiction-aligned-rules.xslt` and
-`pint-ae/trn-creditnote/schematron/PINT-jurisdiction-aligned-rules.xslt` are byte-identical
-(confirmed 2026-08-27), as are the two profiles' own `trn-invoice`/`trn-creditnote` UBL-validation
-stylesheets and the billing/self-billing jurisdiction-aligned rules — see
-`src/mcp_einvoicing_ae/validators/schematron.py`'s module docstring for the full breakdown.
+- `legal/`: primary UAE legislation and regulatory decisions.
+- `guidelines/`: FTA operational guidance.
+- `shared/ubl-2.1/common/`: the public OASIS UBL 2.1 common schemas. `UBL_21_XSD_DIR` can point
+  at `shared/ubl-2.1`.
 
 ## Sources and versions
 
 | Standard | Version | Authority URL | Retrieved |
 |---|---|---|---|
-| PINT AE (billing) | 1.0.4 (2026-06-02, "Status: Final") | https://docs.peppol.eu/poac/ae/ | 2026-08-26 (docs); URL added 2026-08-27 |
-| PINT AE self-billing | Same release train as PINT AE billing (see `pint-ae-self-billing/common/docs/pint-ae-self-billing-release-notes.pdf` for its own version history) | https://docs.peppol.eu/poac/ae/ | 2026-08-26 (docs); URL added 2026-08-27 |
-| Peppol AE TDD (tax data document, 5th-corner reporting) | 1.0.4 (2026-07-23, "Status: Final") | https://docs.peppol.eu/poac/ae/ | 2026-08-26 (docs; describes v1.0.3); version bumped 2026-09-07 per `regulatory-update`, `[Unverified against a locally-held primary source]` |
+| PINT AE (billing) | 1.0.5 (2026-11-17, "Final") | https://docs.peppol.eu/poac/ae/ | 2026-12-31 (supplied, not committed) |
+| PINT AE self-billing | 1.0.5 (2026-11-17) | https://docs.peppol.eu/poac/ae/ | 2026-12-31 (supplied, not committed) |
+| Peppol AE TDD | 1.0.5 (2026-11-17) | https://docs.peppol.eu/poac/ae/ | 2026-12-31 (supplied, not committed) |
 | UAE Electronic Invoicing Guidelines | V2.1, 25 November 2026 (supersedes V1.1, 01 June 2026, kept for history; a V2.0 dated 26 October 2026 was reported by the regulatory watch but never held locally) | https://u.ae/en/information-and-services/business/important-digital-services/digital-invoicing | 2026-11-30 |
 | UAE Electronic Invoicing Guidelines (previous) | V1.1, 01 June 2026 | same | 2026-08-26 |
 | Cabinet Decision No. 173 of 2026 (Violations and Administrative Penalties) | replaces Cabinet Decision No. 106 of 2025 | https://mof.gov.ae/en/about-us/initiatives/einvoicing/ | 2026-11-30 (`legal/`) |
@@ -137,19 +91,6 @@ authority URLs supplied for Federal Decree-Law No. 46 of 2021
 `https://u.ae/en/about-the-uae/digital-uae/regulatory-framework/electronic-transactions-and-trust-services-law`)
 resolve its previously open Authority URL cell. As with prior updates, none of these URLs was
 fetched or browsed by this assistant.
-
-## Pending specs
-
-None of the three items below block the v0.1.0 publish — this release ships document models,
-Schematron-based validation, and generate/validate/parse MCP tools; none of it depends on the
-missing pieces described here. Each is tracked internally and will be revisited when it becomes load-bearing for a
-future release.
-
-| Document | Status | Notes |
-|---|---|---|
-| OASIS UBL 2.1 base XSD (Invoice / CreditNote) | `[VENDORED — 2026-08-29, not yet consumed by code]` | PINT AE's examples and `tdd/common/peppol-tdd-1.0.0.xsd` reference these via `schemaLocation`, and the base OASIS schemas were not included in any of the three originally supplied ZIPs. Now copied into `shared/ubl-2.1/common/` from `mcp-invoicenow-sg`'s identical vendored copy (see "Directory layout" above), so a future XSD-level wire validator has the files available. No AE code currently implements XSD-level TDD or invoice validation — Schematron-level validation (both PINT AE invoices and the TDD) does not depend on this schema and is unaffected either way. Implementing the TDD leg itself (serialize + XSD validate + transport) remains parked behind the still-open transport-channel question below (AE-LC-1). |
-| Independent OpenPeppol jurisdiction-registry confirmation | `[NOT BLOCKING]` | The UAE Peppol Authority's own "Status: Final" release notes and the FTA's "published on its website" statement are strong, dated, regulator-sourced evidence that PINT AE is published — sufficient corroboration for this release. The likely registry URL is known (https://docs.peppol.eu/poac/ae/, supplied 2026-08-27), but its content has not been read or fetched by this assistant, per project convention (normative sources come from user-supplied local files or user-pasted text only, never a fetch). Upgrades from "strong evidence" to "independently confirmed" if the user visits the page and reports or pastes its content. |
-| TDD transport mechanism | `[DEFERRED — out of scope for this release]` | None of the supplied TDD documents state whether the 5th-corner reporting document travels over the same AS4/Peppol channel as the PINT AE invoice or a separate channel. `mcp_einvoicing_ae/models/tdd.py` deliberately implements no transport binding, and no transport code ships in this version — this becomes relevant only once a transport implementation is added, and Phase C (2026-08-27) already confirmed it is a documentation question, not a core-library gap (`PeppolTransmitter`/`BaseEInvoicingClient` already accept either answer generically). |
 
 ## Non-file sources
 
